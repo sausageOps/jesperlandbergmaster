@@ -110,4 +110,4 @@ The migration (`/home/user/jesperlandberg-migration/`) is **developable and edit
 2. The skill's `glyphs.mjs` is schema-identical to the site atlas but is **not proven** to be the exact revision that produced it.
 3. `@alpacka/motion` is confirmed bundled by field-for-field match of `SpringSet` (`KU`) to the MIT `spring-set.ts`; the *exact* package version used by the site is not recoverable (no lockfile).
 4. Gists and third-party mirrors carry **no reuse license** and are excluded from authorized reuse.
-5. The commercial font (ABC Diatype Plus Variable, Dinamo) and all author photography/video/copy remain the author's/third-party's copyrighted content — see `SOURCE_PROVENANCE_AND_LICENSES.md`.
+5. The author photography/video/copy remains the author's/third-party's copyrighted content (the commercial ABC Diatype font, Dinamo, has since been removed and replaced with OFL Geist Sans) — see `SOURCE_PROVENANCE_AND_LICENSES.md`.

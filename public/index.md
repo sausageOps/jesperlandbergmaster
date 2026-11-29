@@ -1,10 +1,10 @@
-# Jesper Landberg
+# Voyagerscape
 
-> Jesper Landberg, Swedish design engineer, named Awwwards Independent of the Year in 2022 and 2024, building visually rich, motion-driven websites.
+> Voyagerscape is an independent design studio building visually rich, motion-driven websites.
 
-Usually lead or sole developer, responsible for front-end architecture, animation, interaction and CMS, alongside international agencies and creative teams. Freelance, and available to studios and clients anywhere.
+Front-end architecture, animation, interaction and CMS, built alongside agencies and creative teams.
 
-77 awards — 30× Awwwards, 40× FWA, 3× Webby, 2× Lovie.
+
 
 ## Featured work
 
@@ -20,16 +20,16 @@ Usually lead or sole developer, responsible for front-end architecture, animatio
 ## Elsewhere on this site
 
 - [Full index](https://jesperlandberg.com/full): every project, featured or not
-- [Newsletter](https://jesperlandberg.com/newsletter): occasional notes from a design engineer
+- [Newsletter](https://jesperlandberg.com/newsletter): occasional notes on craft and process
 - [llms.txt](https://jesperlandberg.com/llms.txt): what this site is and when to use it
 
 ## Contact
 
-Email jesper@alpacka.studio. Availability and rates are not published; ask by email.
+Contact through the controls in the site footer.
 
-- [Instagram](https://www.instagram.com/jesperlandberg222/)
-- [X](https://x.com/jesper_alpacka)
-- [LinkedIn](https://www.linkedin.com/in/jesper-landberg-ba2984256/)
+- Instagram
+- X
+- LinkedIn
 
 ---
 

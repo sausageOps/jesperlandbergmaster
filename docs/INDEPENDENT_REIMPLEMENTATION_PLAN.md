@@ -140,7 +140,7 @@ This is a substantial custom engine (folio ~140 methods; ~16 custom shaders, sev
 2. **GSAP vs MIT motion.** alpacka MIT springs can replace most GSAP state. Keep GSAP core for discrete timelines under its no-charge terms (portfolio qualifies), **or** go fully MIT (alpacka + motion.dev). Recommendation: alpacka-first, GSAP optional.
 3. **Text backend.** WebGL2/GLSL (matches original, broad support) vs WebGPU (MIT reference native). **Recommendation: WebGL2 port** per SKILL.md guide.
 4. **Framework.** Nuxt 3 (SSR/SEO/payloads, matches original behaviour) vs Vite+Vue SPA. **Recommendation: Nuxt 3** for portfolio SEO.
-5. **Font.** License your own face or use an open-license font (e.g. Inter, Geist, Host Grotesk); regenerate the atlas with MIT `glyphs.mjs`. **Do not reuse ABC Diatype or its atlases.**
+5. **Font.** ✅ done — the site now uses **Geist Sans** (OFL-1.1) and atlases rebaked from it with `scripts/build-glyph-atlas.py`. No commercial face or asset derived from one remains.
 
 ---
 

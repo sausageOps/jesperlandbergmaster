@@ -37,13 +37,14 @@ The static states (full index, newsletter) are **pixel-identical**. The animated
 states differ only in transient frame timing — the continuously-moving ribbon and
 playing videos are at different frames at the instant of capture. Side-by-side
 (`compare-home.png`) confirms identical layout, header/footer chrome, typography
-(ABC Diatype Plus Variable), the Casa Di Solare card artwork, the curved sheet
+(ABC Diatype Plus Variable — since replaced by Geist Sans, see
+`FONT_REPLACEMENT_GEIST.md`), the Casa Di Solare card artwork, the curved sheet
 deformation, depth shading, floor grid reflection, card titles and arrow pills.
 No structural, asset, font, color or layout discrepancy was found.
 
 ### Typography / assets / layout
 
-- Font: `sans` = ABC Diatype Plus Variable, weight axis 200–1000, `font-display:
+- Font (at parity capture): `sans` = ABC Diatype Plus Variable, weight axis 200–1000, `font-display:
   swap` — loaded locally, status `loaded` (verified via `document.fonts`).
 - Root scaling token `--size`: 390 (mobile) → 1500 (≥650px); `html` font-size
   `clamp(5px,20px,10*100vw/var(--size))` — matches original at every width.

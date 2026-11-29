@@ -1,15 +1,13 @@
 # Book of Happiness
 
-> Jesper Landberg — design engineer. 4 awards.
+> Voyagerscape — design studio. 4 awards.
 
 Helping leaders keep themselves and their people happy and mentally healthy.
-
-Live site: <https://www.findworkhappiness.com/>
 
 ## Credits
 
 - 2024
-- [David Lubofsky](https://www.davidlubofsky.com/)
+- David Lubofsky
 
 ## More work
 

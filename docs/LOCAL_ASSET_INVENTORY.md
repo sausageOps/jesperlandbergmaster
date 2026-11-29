@@ -59,10 +59,15 @@ Archive them with `node scripts/fetch-assets.mjs --include-source-videos` if nee
 
 ## 4. Fonts
 
-- `public/_nuxt/ABCDiatypePlusVariable.DURmIfav.woff2` (115 KB) — ABC Diatype Plus
-  Variable, weight axis 200–1000, registered as `font-family: sans`
-  (`font-display: swap`, `format("woff2-variations")`). No remote font requests.
-  This is a commercial font (ABC Dinamo); mirrored under the stated authorization.
+- `public/_nuxt/GeistVariable.woff2` (68 KB) — **Geist Sans**, weight axis 100–900,
+  registered as `font-family: "Geist Variable"` (`font-display: swap`,
+  `format("woff2-variations")`). OFL-1.1; licence text at
+  `public/fonts/Geist/OFL.txt`. No remote font requests.
+  Replaces the commercial ABC Diatype Plus Variable woff2, which has been
+  **removed from the tree** — see `FONT_REPLACEMENT_GEIST.md`.
+- `public/glyphs/sans-{400,500}.{json,bin}` — WebGL curve atlases, now **baked from
+  Geist Sans** by `scripts/build-glyph-atlas.py` (the previous atlases were
+  derived from the Diatype outlines and were deleted).
 
 ## 5. GPU / 3D assets
 

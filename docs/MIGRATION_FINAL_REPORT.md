@@ -25,7 +25,7 @@ rewrites and its instruction to preserve legitimately recoverable compiled runti
 - [x] Preloader and initial experience implemented (boot sequence preserved, verified completing)
 
 ### Visual fidelity
-- [x] Typography matched (ABC Diatype Plus Variable 200–1000, local, `loaded`)
+- [x] Typography matched at capture (ABC Diatype Plus Variable 200–1000, local, `loaded`); the face was **later replaced with Geist Sans** (OFL-1.1) at the client's request — see `FONT_REPLACEMENT_GEIST.md`
 - [x] Images and media matched (original DatoCMS variants + Mux renditions + original KTX2 textures)
 - [x] Layout and proportions matched (full index & newsletter pixel-perfect; home/project differ only by animation frame timing)
 - [x] Major animation states matched (ribbon, sheet deformation, hover pose, transitions, award reel — original runtime)
@@ -43,7 +43,7 @@ rewrites and its instruction to preserve legitimately recoverable compiled runti
 
 ### Infrastructure independence
 - [x] Essential images are local (260 DatoCMS variants)
-- [x] Essential fonts are local (variable woff2)
+- [x] Essential fonts are local (variable woff2) and openly licensed (Geist Sans, OFL-1.1)
 - [x] Essential scripts are local (complete `/_nuxt/` runtime)
 - [x] Essential stylesheets are local (inline CSS preserved)
 - [x] Essential media is local (44 Mux videos + 44 thumbnails; 65 KTX2; 2 GLB; glyph sets)

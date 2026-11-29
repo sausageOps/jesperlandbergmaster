@@ -1,10 +1,8 @@
 # Griflan
 
-> Jesper Landberg — design engineer. 3 awards.
+> Voyagerscape — design studio. 3 awards.
 
 Griflan is a creative studio at the intersection of design, strategy, and compelling storytelling, shaping brands that move culture and leave a lasting mark.
-
-Live site: <https://griflan.com>
 
 ## Credits
 

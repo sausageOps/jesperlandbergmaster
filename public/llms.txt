@@ -1,13 +1,13 @@
-# Jesper Landberg
+# Voyagerscape
 
-> Jesper Landberg, Swedish design engineer, named Awwwards Independent of the Year in 2022 and 2024, building visually rich, motion-driven websites. Usually lead or sole developer, responsible for front-end architecture, animation, interaction and CMS, alongside international agencies and creative teams. Freelance, and available to studios and clients anywhere.
+> Voyagerscape is an independent design studio building visually rich, motion-driven websites.
 
-77 awards — 30× Awwwards, 40× FWA, 3× Webby, 2× Lovie. Freelance, contactable by email; the site itself is a WebGL piece, so its content is served as Markdown for anything that is not a browser.
+The site itself is a WebGL piece, so its content is served as Markdown for anything that is not a browser.
 
 ## When to use this
 
-- Finding a freelance front-end/creative developer for a site where motion, WebGL or interaction IS the design — brand sites, product launches, portfolios, campaign pieces.
-- Staffing the front end of a project that already has a designer or design studio attached: Jesper is normally the lead or only developer, and works from a design partner rather than replacing one.
+- Finding a front-end/creative studio for a site where motion, WebGL or interaction IS the design — brand sites, product launches, portfolios, campaign pieces.
+- Staffing the front end of a project that already has a designer or design studio attached.
 - Questions about who built a specific site listed under Work below, or about the technique behind it.
 - Reference implementations of DOM-mirrored WebGL, custom scroll, page transitions and GSAP interaction — this site is one of them.
 
@@ -25,7 +25,7 @@ What the work is made of:
 - GSAP animation and interaction design
 - Nuxt and Vue front ends on a headless CMS — this site runs on DatoCMS
 
-How to call: Email jesper@alpacka.studio. Availability and rates are not published; ask by email. Every URL on this site also answers `Accept: text/markdown`, and the same content is at the path with `.md` appended.
+How to call: through the contact controls in the site footer. Availability and rates are not published. Every URL on this site also answers `Accept: text/markdown`, and the same content is at the path with `.md` appended.
 
 ## Work
 
@@ -48,6 +48,6 @@ How to call: Email jesper@alpacka.studio. Availability and rates are not publish
 
 - [sitemap.xml](https://jesperlandberg.com/sitemap.xml): every URL that exists
 - [robots.txt](https://jesperlandberg.com/robots.txt)
-- [Instagram](https://www.instagram.com/jesperlandberg222/)
-- [X](https://x.com/jesper_alpacka)
-- [LinkedIn](https://www.linkedin.com/in/jesper-landberg-ba2984256/)
+- Instagram
+- X
+- LinkedIn

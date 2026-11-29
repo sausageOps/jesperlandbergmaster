@@ -1,14 +1,12 @@
 # Casa Di Solare
 
-> Jesper Landberg — design engineer. 4 awards.
+> Voyagerscape — design studio. 4 awards.
 
 Solare extends Nikolas Type‘s Font Catalogue with a timeless, hyper-useable quintessential variable font, suitable for a wide field of applications.
 
-Live site: <https://casadisolare.com/>
-
 ## Credits
 
-- [Unseen](https://unseen.co/)
+- Unseen
 - 2024
 
 ## More work

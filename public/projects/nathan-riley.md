@@ -1,10 +1,8 @@
 # Nathan Riley
 
-> Jesper Landberg — design engineer. Case study.
+> Voyagerscape — design studio. Case study.
 
 Nathan is a UK-based digital creative specializing in art direction, surrealist 3D visuals, interactive experiences, and motion design.
-
-Live site: <https://www.nrly.co/>
 
 ## Credits
 

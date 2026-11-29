@@ -1,16 +1,14 @@
 # The Lookback
 
-> Jesper Landberg — design engineer. 3 awards.
+> Voyagerscape — design studio. 3 awards.
 
 Digital capsule for Better Off® studio to document what inspired them and what they created over the last months/years.
 
-Live site: <https://tlb.betteroff.studio/>
-
 ## Credits
 
-- [BetterOff® Studio](https://betteroff.studio/)
+- BetterOff® Studio
 - 2026
-- [Gil Huybrecht](https://gilhuybrecht.com)
+- Gil Huybrecht
 
 ## More work
 

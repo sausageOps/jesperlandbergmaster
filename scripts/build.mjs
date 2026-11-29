@@ -20,6 +20,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { inertOutboundAnchors, stripSameAs, applyRules, inertMarkdownLinks, blankPayloadUrls, normalizeGalleryPanels, IDENTITY_RULES, BIO_RULES, PAYLOAD_RULES, TXT_RULES, OUTBOUND_HOSTS } from './rebrand.mjs';
+import { tagRewrite, CHUNK_RULES, BUNDLE_RULES } from './rebrand-bundle.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const pub = path.join(root, 'public');
@@ -77,11 +79,31 @@ function serializePayload(rootValue) {
   return flat;
 }
 
+
+// ---- rebrand + link-behaviour cleanup ---------------------------------------
+// Runs on served HTML only (after CDN localization, so media URLs are already
+// root-relative and are not mistaken for outbound links). Reports per file.
+const linkLedger = { byHost: {}, anchors: 0, sameAs: 0 };
+function rebrandHtml(html, name) {
+  const panels = normalizeGalleryPanels(html);
+  if (panels.removed) console.log(`  ${name}: ${panels.removed} gallery panel(s) pinned to master ratio`);
+  const links = inertOutboundAnchors(panels.html);
+  const sa = stripSameAs(links.html);
+  const id = applyRules(sa.html, IDENTITY_RULES, name + ':identity');
+  const bio = applyRules(id.text, BIO_RULES, name + ':bio');
+  linkLedger.anchors += links.removed;
+  linkLedger.sameAs += sa.removed;
+  for (const [k, v] of Object.entries(links.byHost)) linkLedger.byHost[k] = (linkLedger.byHost[k] || 0) + v;
+  const hits = [...id.report, ...bio.report].filter(r => r.hits);
+  if (hits.length) console.log(`  ${name}: ${links.removed} link(s) inert, ${sa.removed} sameAs, ${hits.reduce((a, b) => a + b.hits, 0)} identity/bio`);
+  return bio.text;
+}
+
 // ---- build -----------------------------------------------------------------
 let htmlCount = 0, payloadCount = 0;
 for (const r of routes) {
   const htmlSrc = fs.readFileSync(path.join(root, 'vendor/original/pages', r.html), 'utf8');
-  const html = localizeUrls(htmlSrc);
+  const html = rebrandHtml(localizeUrls(htmlSrc), r.html);
   const outPath = path.join(pub, r.out);
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
   fs.writeFileSync(outPath, html);
@@ -96,6 +118,8 @@ for (const r of routes) {
   } else {
     payloadText = localizeUrls(fs.readFileSync(path.join(root, 'vendor/original/payloads', r.payload), 'utf8'));
   }
+  const blanked = blankPayloadUrls(payloadText);
+  payloadText = applyRules(blanked.text, PAYLOAD_RULES, r.payload + ':identity').text;
   const pPath = path.join(pub, r.payloadOut);
   fs.mkdirSync(path.dirname(pPath), { recursive: true });
   fs.writeFileSync(pPath, payloadText);
@@ -104,12 +128,15 @@ for (const r of routes) {
   // markdown variant
   const mdSrc = path.join(root, 'vendor/original/pages', r.html.replace('.html', '.md'));
   if (fs.existsSync(mdSrc)) {
+    const mdRaw = inertMarkdownLinks(applyRules(fs.readFileSync(mdSrc, 'utf8'), TXT_RULES, r.html + ':md').text);
+    if (mdRaw.removed) console.log(`  ${r.html.replace('.html', '.md')}: ${mdRaw.removed} external md link(s) inert`);
+    const md = rebrandHtml(mdRaw.text, r.html.replace('.html', '.md'));
     const mdOut = path.join(pub, r.out.replace(/index\.html$/, 'index.md'));
-    fs.writeFileSync(mdOut, fs.readFileSync(mdSrc));
+    fs.writeFileSync(mdOut, md);
     // also path.md (e.g. /full.md, /projects/slug.md)
     const mdOut2 = path.join(pub, r.url === '/' ? 'index.md' : r.url.replace(/^\//, '') + '.md');
     fs.mkdirSync(path.dirname(mdOut2), { recursive: true });
-    fs.writeFileSync(mdOut2, fs.readFileSync(mdSrc));
+    fs.writeFileSync(mdOut2, md);
   }
 }
 
@@ -120,16 +147,149 @@ const PATCH_FROM = 'https://graphql.datocms.com/';
 const PATCH_TO = '/api/graphql';
 const occurrences = pristine.split(PATCH_FROM).length - 1;
 if (occurrences !== 1) throw new Error(`expected exactly 1 DatoCMS endpoint occurrence, found ${occurrences}`);
-const patched = pristine.replace(PATCH_FROM, PATCH_TO);
+const patched = tagRewrite(pristine.replace(PATCH_FROM, PATCH_TO)).text;
 fs.writeFileSync(path.join(pub, '_nuxt', bundleName), patched);
-fs.writeFileSync(path.join(root, 'vendor/PATCHES.md'),
-  `# Runtime patches\n\n## ${bundleName}\n- \`${PATCH_FROM}\` -> \`${PATCH_TO}\` (1 occurrence)\n- Reason: guarantees content fetches never reach the upstream CMS even on a payload cache miss. The local shim serves the identical dataset from content/.\n- Pristine original preserved at vendor/original/${bundleName}\n`);
+
+// Every other bundle is a pristine mirror; run each through the same asserted
+// rebrand pass so no outbound destination can hide in a lazy-loaded chunk.
+for (const f of fs.readdirSync(path.join(root, 'vendor/original'))) {
+  if (!f.endsWith('.js') || f === bundleName) continue;
+  const src = path.join(root, 'vendor/original', f);
+  const outP = path.join(pub, '_nuxt', f);
+  const before = fs.readFileSync(src, 'utf8');
+  const after = tagRewrite(before.replace(PATCH_FROM, PATCH_TO), CHUNK_RULES, { strict: false }).text;
+  if (after !== before) {
+    fs.writeFileSync(outP, after);
+    console.log(`  patched chunk ${f}`);
+  } else if (!fs.existsSync(outP)) {
+    fs.writeFileSync(outP, after);
+  }
+}
+{
+  const ruleLines = [
+    ...BUNDLE_RULES.filter(r => r.count > 0).map(r => `- \`${r.from}\` -> \`${r.to}\` (${r.count} occurrence${r.count > 1 ? 's' : ''})`),
+    ...CHUNK_RULES.filter(r => r.count > 0).map(r => `- \`${r.from.slice(0, 90)}\` -> (${r.count} occurrence${r.count > 1 ? 's' : ''})`),
+  ].join('\n');
+  fs.writeFileSync(path.join(root, 'vendor/PATCHES.md'),
+    `# Runtime patches\n\n` +
+    `All bundle edits are applied by \`scripts/build.mjs\` through \`scripts/rebrand-bundle.mjs\`.\n` +
+    `Each rule declares the exact number of occurrences it expects; a mismatch aborts the\n` +
+    `build rather than shipping a silently half-patched runtime. Pristine originals stay\n` +
+    `in \`vendor/original/\`.\n\n` +
+    `## ${bundleName}\n` +
+    `- \`${PATCH_FROM}\` -> \`${PATCH_TO}\` (1 occurrence)\n` +
+    `- Reason: guarantees content fetches never reach the upstream CMS even on a payload cache miss. The local shim serves the identical dataset from content/.\n\n` +
+    `## Gallery panel geometry (mriNB3Nt.js + SSR markup)\n` +
+    `Panels are sized \`height × imageAspect\`, so a project whose image is 1372×1029\n` +
+    `drew narrower than one whose image is 2048×1204. Every gallery card is pinned to the\n` +
+    `Casa Di Solare frame (2048 / 1204) in BOTH the SSR markup and the runtime, so width,\n` +
+    `height, aspect and radius are identical across the run. The WebGL mirror reads the box\n` +
+    `back off the DOM, so the two must agree. Images keep a per-project cover fit\n` +
+    `(\`u_sizeA\` still takes each project's own source size), so a wider frame crops the\n` +
+    `picture instead of stretching it.\n\n` +
+    `## Rebrand + link-behaviour cleanup (all bundles)\n` +
+    `Every outbound destination — the previous owner's social accounts and email, the project\n` +
+    `CTA destinations and the credited-studio tag destinations — is removed from both the\n` +
+    `SSR markup and the runtime. Elements are kept: an anchor becomes a span with the same\n` +
+    `class list, so layout, the \`data-gl\` WebGL registry and hover animations are unchanged,\n` +
+    `and clicking does nothing. Internal routes are untouched.\n\n` +
+    ruleLines + '\n');
+}
 
 // ---- static text routes ----------------------------------------------------
 for (const f of ['robots.txt', 'sitemap.xml', 'llms.txt']) {
   // fetched separately into vendor/original
   const src = path.join(root, 'vendor/original', f);
-  if (fs.existsSync(src)) fs.writeFileSync(path.join(pub, f), fs.readFileSync(src));
+  if (fs.existsSync(src)) {
+    let txt = fs.readFileSync(src, 'utf8');
+    if (f.endsWith('.txt')) txt = applyRules(txt, TXT_RULES, f).text;
+    fs.writeFileSync(path.join(pub, f), rebrandHtml(txt, f));
+  }
 }
 
+// ---- font + 404 ------------------------------------------------------------
+// The web font is taken from vendor like every other asset. 404.html is copied
+// through the same URL localization as the routes.
+const fontSrc = path.join(root, 'vendor/original', 'GeistVariable.woff2');
+if (fs.existsSync(fontSrc)) {
+  fs.writeFileSync(path.join(pub, '_nuxt', 'GeistVariable.woff2'), fs.readFileSync(fontSrc));
+}
+const notFoundSrc = path.join(root, 'vendor/original', '404.html');
+if (fs.existsSync(notFoundSrc)) {
+  fs.writeFileSync(path.join(pub, '404.html'), rebrandHtml(localizeUrls(fs.readFileSync(notFoundSrc, 'utf8')), '404.html'));
+}
+
+// Hard post-condition: no shipped JS may contain an outbound destination.
+const FORBIDDEN = ['instagram.com', 'linkedin.com', 'x.com/jesper', 'alpacka.studio',
+  'nrly.co', 'casadisolare.com', 'findworkhappiness.com', 'dogelonmars.com',
+  'gilhuybrecht.com', 'discoverylandco.com', 'griflan.com', 'dothingsnyc.com',
+  'betteroff.studio', 'tlb.betteroff.studio', 'mailto:'];
+for (const f of fs.readdirSync(path.join(pub, '_nuxt'))) {
+  if (!f.endsWith('.js')) continue;
+  const body = fs.readFileSync(path.join(pub, '_nuxt', f), 'utf8');
+  for (const bad of FORBIDDEN) {
+    if (body.includes(bad)) throw new Error(`post-check: ${f} still contains "${bad}"`);
+  }
+}
+// ---- final gate over the generated tree ------------------------------------
+// The bundle post-check above only covers JS. This inspects what actually ships
+// and fails the build on any reachable outbound destination or any surviving
+// personal identity. Dedicated to structural facts, not heuristics:
+//   * the only absolute URL allowed in markup is this site's own domain, which
+//     Q1 requires us to keep (canonical, og:url, JSON-LD @id, sitemap);
+//   * mailto: is never allowed;
+//   * markdown may only link to this site;
+//   * payload URL slots must be empty.
+{
+  const OWN = 'jesperlandberg.com';
+  const offenders = [];
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const fp = path.join(dir, e.name);
+      if (e.isDirectory()) { if (e.name !== '_media') walk(fp); continue; }
+      const rel = path.relative(pub, fp);
+      if (!/\.(html|md|txt|json|js|xml)$/.test(e.name)) continue;
+      const body = fs.readFileSync(fp, 'utf8');
+
+      if (/Jesper Landberg/.test(body)) offenders.push(`${rel}: personal name`);
+
+      if (e.name.endsWith('.html')) {
+        for (const m of body.matchAll(/href="([^"]*)"/g)) {
+          const h = m[1];
+          if (h.startsWith('/') || h.startsWith('#')) continue;
+          if (h.includes(OWN)) continue;
+          offenders.push(`${rel}: href ${h.slice(0, 60)}`);
+        }
+        if (/target="_blank"/.test(body)) offenders.push(`${rel}: target=_blank`);
+      }
+      if (e.name.endsWith('.md') || e.name.endsWith('.txt')) {
+        for (const m of body.matchAll(/\]\((https?:[^)]+)\)/g)) {
+          if (!m[1].includes(OWN)) offenders.push(`${rel}: md link ${m[1].slice(0, 50)}`);
+        }
+        for (const m of body.matchAll(/<(https?:[^>]+)>/g)) {
+          if (!m[1].includes(OWN)) offenders.push(`${rel}: md autolink ${m[1].slice(0, 50)}`);
+        }
+      }
+      // Payloads hold URLs, slugs and asset paths together, so look for any
+      // surviving destination host in ANY form. `fivepathways` is allowed: it is
+      // a project slug (a local /projects/… path), not a destination.
+      for (const host of ['instagram.com', 'x.com/jesper', 'linkedin.com', 'facebook.com',
+        'alpacka.studio', 'nrly.co', 'casadisolare.com', 'findworkhappiness', 'dogelonmars.com',
+        'gilhuybrecht.com', 'discoverylandco', 'griflan.com', 'dothingsnyc', 'betteroff.studio',
+        '53w53.com', 'iamrossmason', 'vucko.co', 'techspeed.com', 'chriswilcock.co',
+        'davidlubofsky', 'outpost.design', 'mew.xyz', 'ownprimland', 'unseen.co', '111w57.com',
+        'mailto:']) {
+        if (body.includes(host)) offenders.push(`${rel}: destination ${host}`);
+      }
+    }
+  };
+  walk(pub);
+  if (offenders.length) {
+    throw new Error(`final gate failed — ${offenders.length} offender(s):\n  ` + offenders.join('\n  '));
+  }
+  console.log('gate: 0 outbound destinations, 0 personal-identity occurrences in shipped files');
+}
+
+console.log(`rebrand: ${linkLedger.anchors} outbound anchor(s) made inert, ${linkLedger.sameAs} sameAs entr(ies) removed`);
+console.log(`  by host: ${JSON.stringify(linkLedger.byHost)}`);
 console.log(`build: ${htmlCount} HTML routes, ${payloadCount} payloads, bundle patched (1 string), mode=${fromContent ? 'from-content' : 'pristine-localized'}`);
