@@ -1,0 +1,20 @@
+{
+  "name": "jesperlandberg-migration",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Self-contained, independently served reconstruction of jesperlandberg.com — original authorized Nuxt/three.js/GSAP runtime preserved, every runtime dependency localized.",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:content": "node scripts/build.mjs --from-content",
+    "start": "node server/index.mjs",
+    "dev": "node server/index.mjs",
+    "fetch:assets": "node scripts/fetch-assets.mjs",
+    "verify": "node scripts/verify.mjs",
+    "package": "node scripts/package.mjs"
+  },
+  "engines": { "node": ">=18" },
+  "devDependencies": {
+    "playwright": "^1.65.1"
+  }
+}

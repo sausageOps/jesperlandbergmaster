@@ -1,0 +1,8 @@
+node_modules/
+dist/
+data/subscriptions.json
+data/outbox/
+docs/qa/*.png
+docs/qa/*.log
+*.log
+.DS_Store

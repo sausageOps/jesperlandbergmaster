@@ -1,0 +1,418 @@
+{
+  "startedAt": "2026-11-29T06:23:00.641Z",
+  "network": {
+    "/": {
+      "requests": 57,
+      "external": [],
+      "failed": 0
+    },
+    "/full": {
+      "requests": 48,
+      "external": [],
+      "failed": 0
+    },
+    "/newsletter": {
+      "requests": 56,
+      "external": [],
+      "failed": 4
+    },
+    "/projects/nathan-riley": {
+      "requests": 57,
+      "external": [],
+      "failed": 8
+    },
+    "/projects/casa-di-solare": {
+      "requests": 56,
+      "external": [],
+      "failed": 12
+    },
+    "/projects/the-lookback": {
+      "requests": 55,
+      "external": [],
+      "failed": 15
+    },
+    "/projects/book-of-happiness": {
+      "requests": 47,
+      "external": [],
+      "failed": 17
+    },
+    "/projects/dogelon-mars": {
+      "requests": 54,
+      "external": [],
+      "failed": 20
+    },
+    "/projects/gil-huybrecht": {
+      "requests": 55,
+      "external": [],
+      "failed": 25
+    },
+    "/projects/discoveryland": {
+      "requests": 57,
+      "external": [],
+      "failed": 30
+    },
+    "/projects/griflan": {
+      "requests": 54,
+      "external": [],
+      "failed": 36
+    },
+    "interactions": {
+      "requests": 107,
+      "external": []
+    },
+    "totalExternal": 0,
+    "failedClassification": {
+      "aborted": 40,
+      "real": 0,
+      "realUrls": []
+    },
+    "errors": []
+  },
+  "offline": {
+    "homeRender": {
+      "canvas": true,
+      "title": "Jesper Landberg",
+      "h1": true,
+      "projectLinks": 8
+    },
+    "fonts": [
+      {
+        "family": "sans",
+        "status": "loaded",
+        "weight": "200 1000"
+      }
+    ],
+    "projectRoute": "http://localhost:3000/projects/casa-di-solare",
+    "projectCanvas": true,
+    "videos": [
+      {
+        "src": "calhost:3000/qmEPTzOaDQBZL5258j01i2mMBkGh3G9BI/high.mp4",
+        "readyState": 4,
+        "paused": true,
+        "currentTime": 5.1911,
+        "playing": false,
+        "muted": true,
+        "loop": true
+      },
+      {
+        "src": "alhost:3000/DrMKk9cqmTOu4Y4dJzCjEn5ny37s02001I/high.mp4",
+        "readyState": 4,
+        "paused": false,
+        "currentTime": 2.1042,
+        "playing": true,
+        "muted": true,
+        "loop": true
+      },
+      {
+        "src": "lhost:3000/01CbIdBLVCiUlQLMC8Ct3vq014VS02lwCaq/high.mp4",
+        "readyState": 4,
+        "paused": true,
+        "currentTime": 0,
+        "playing": false,
+        "muted": true,
+        "loop": true
+      },
+      {
+        "src": "calhost:3000/e79MwNWsJkhoNzhR02UVL3LRe1wexvcA9/high.mp4",
+        "readyState": 4,
+        "paused": false,
+        "currentTime": 13.9975,
+        "playing": true,
+        "muted": true,
+        "loop": true
+      },
+      {
+        "src": "ocalhost:3000/X3NsXaLph6rhK6M9kgi24PWL9vfH7SSf/high.mp4",
+        "readyState": 4,
+        "paused": true,
+        "currentTime": 0,
+        "playing": false,
+        "muted": true,
+        "loop": true
+      },
+      {
+        "src": "calhost:3000/9AaOR02f5lWzxopxZCg54ZRXsxGe4SSE7/high.mp4",
+        "readyState": 4,
+        "paused": true,
+        "currentTime": 0,
+        "playing": false,
+        "muted": true,
+        "loop": true
+      },
+      {
+        "src": "lhost:3000/R3vmn027401UtGEikdEo5clIi5MUU9aZs02/high.mp4",
+        "readyState": 4,
+        "paused": false,
+        "currentTime": 2.1128,
+        "playing": true,
+        "muted": true,
+        "loop": true
+      },
+      {
+        "src": "calhost:3000/iyDjwB2orEKXdIKP5u02RfT68xRnllt7a/high.mp4",
+        "readyState": 1,
+        "paused": false,
+        "currentTime": 0,
+        "playing": true,
+        "muted": true,
+        "loop": true
+      }
+    ],
+    "mp4Responses": 11,
+    "reloadWorks": true,
+    "fullIndexRows": 26,
+    "backWorks": "http://localhost:3000/projects/casa-di-solare",
+    "externalBlocked": 0,
+    "failedClassification": {
+      "aborted": 13,
+      "real": 0,
+      "realUrls": []
+    },
+    "errors": []
+  },
+  "functional": {
+    "directRoutes": {
+      "nathan-riley": {
+        "canvas": true,
+        "title": "Nathan Riley",
+        "imgs": 25
+      },
+      "casa-di-solare": {
+        "canvas": true,
+        "title": "Casa Di Solare",
+        "imgs": 26
+      },
+      "the-lookback": {
+        "canvas": true,
+        "title": "The Lookback",
+        "imgs": 29
+      },
+      "book-of-happiness": {
+        "canvas": true,
+        "title": "Book of Happiness",
+        "imgs": 27
+      },
+      "dogelon-mars": {
+        "canvas": true,
+        "title": "Dogelon Mars",
+        "imgs": 27
+      },
+      "gil-huybrecht": {
+        "canvas": true,
+        "title": "Gil Huybrecht",
+        "imgs": 26
+      },
+      "discoveryland": {
+        "canvas": true,
+        "title": "Discoveryland",
+        "imgs": 26
+      },
+      "griflan": {
+        "canvas": true,
+        "title": "Griflan",
+        "imgs": 24
+      }
+    },
+    "history": {
+      "afterClick": "http://localhost:3000/projects/the-lookback",
+      "afterBack": "http://localhost:3000/",
+      "afterForward": "http://localhost:3000/projects/the-lookback",
+      "ok": true
+    },
+    "newsletter": {
+      "invalidStatus": "DOES NOT LOOK RIGHT",
+      "validStatus": "ALMOST THERE"
+    },
+    "video": [
+      {
+        "src": "alhost:3000/DrMKk9cqmTOu4Y4dJzCjEn5ny37s02001I/high.mp4",
+        "readyState": 4,
+        "paused": true,
+        "currentTime": 0,
+        "playing": false,
+        "muted": true,
+        "loop": true
+      },
+      {
+        "src": "lhost:3000/01CbIdBLVCiUlQLMC8Ct3vq014VS02lwCaq/high.mp4",
+        "readyState": 4,
+        "paused": false,
+        "currentTime": 4.2749,
+        "playing": true,
+        "muted": true,
+        "loop": true
+      },
+      {
+        "src": "calhost:3000/e79MwNWsJkhoNzhR02UVL3LRe1wexvcA9/high.mp4",
+        "readyState": 4,
+        "paused": true,
+        "currentTime": 0,
+        "playing": false,
+        "muted": true,
+        "loop": true
+      },
+      {
+        "src": "ost:3000/HofYkQ00DP02B202026iOjEsHVlOHoXqJB02y/high.mp4",
+        "readyState": 4,
+        "paused": false,
+        "currentTime": 1.974,
+        "playing": true,
+        "muted": true,
+        "loop": true
+      }
+    ],
+    "videoPlaying": true,
+    "mp4Requests": 52,
+    "errors": []
+  },
+  "responsive": {
+    "mobile-320": {
+      "overflowX": false,
+      "scrollWidth": 320,
+      "innerWidth": 320,
+      "canvas": true,
+      "rootSize": "390",
+      "htmlFontSize": "8.20513px"
+    },
+    "mobile-360": {
+      "overflowX": false,
+      "scrollWidth": 360,
+      "innerWidth": 360,
+      "canvas": true,
+      "rootSize": "390",
+      "htmlFontSize": "9.23077px"
+    },
+    "mobile-375": {
+      "overflowX": false,
+      "scrollWidth": 375,
+      "innerWidth": 375,
+      "canvas": true,
+      "rootSize": "390",
+      "htmlFontSize": "9.61539px"
+    },
+    "mobile-390": {
+      "overflowX": false,
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "canvas": true,
+      "rootSize": "390",
+      "htmlFontSize": "10px"
+    },
+    "mobile-414": {
+      "overflowX": false,
+      "scrollWidth": 414,
+      "innerWidth": 414,
+      "canvas": true,
+      "rootSize": "390",
+      "htmlFontSize": "10.6154px"
+    },
+    "mobile-430": {
+      "overflowX": false,
+      "scrollWidth": 430,
+      "innerWidth": 430,
+      "canvas": true,
+      "rootSize": "390",
+      "htmlFontSize": "11.0256px"
+    },
+    "tablet-650": {
+      "overflowX": false,
+      "scrollWidth": 650,
+      "innerWidth": 650,
+      "canvas": true,
+      "rootSize": "1500",
+      "htmlFontSize": "5px"
+    },
+    "tablet-768": {
+      "overflowX": false,
+      "scrollWidth": 768,
+      "innerWidth": 768,
+      "canvas": true,
+      "rootSize": "1500",
+      "htmlFontSize": "5.12px"
+    },
+    "tablet-820": {
+      "overflowX": false,
+      "scrollWidth": 820,
+      "innerWidth": 820,
+      "canvas": true,
+      "rootSize": "1500",
+      "htmlFontSize": "5.46667px"
+    },
+    "tablet-1024": {
+      "overflowX": false,
+      "scrollWidth": 1024,
+      "innerWidth": 1024,
+      "canvas": true,
+      "rootSize": "1500",
+      "htmlFontSize": "6.82667px"
+    },
+    "desktop-1280": {
+      "overflowX": false,
+      "scrollWidth": 1280,
+      "innerWidth": 1280,
+      "canvas": true,
+      "rootSize": "1500",
+      "htmlFontSize": "8.53333px"
+    },
+    "desktop-1440": {
+      "overflowX": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "canvas": true,
+      "rootSize": "1500",
+      "htmlFontSize": "9.6px"
+    },
+    "desktop-1600": {
+      "overflowX": false,
+      "scrollWidth": 1600,
+      "innerWidth": 1600,
+      "canvas": true,
+      "rootSize": "1500",
+      "htmlFontSize": "10.6667px"
+    },
+    "desktop-1920": {
+      "overflowX": false,
+      "scrollWidth": 1920,
+      "innerWidth": 1920,
+      "canvas": true,
+      "rootSize": "1500",
+      "htmlFontSize": "12.8px"
+    }
+  },
+  "visual": {
+    "states": {
+      "home": {
+        "localTextLen": 2697,
+        "origTextLen": 2697,
+        "textMatch": true,
+        "originalExternal": 88
+      },
+      "home-mobile": {
+        "localTextLen": 2697,
+        "origTextLen": 2697,
+        "textMatch": true,
+        "originalExternal": 89
+      },
+      "full": {
+        "localTextLen": 1103,
+        "origTextLen": 1103,
+        "textMatch": true,
+        "originalExternal": 70
+      },
+      "project": {
+        "localTextLen": 750,
+        "origTextLen": 750,
+        "textMatch": true,
+        "originalExternal": 74
+      },
+      "newsletter": {
+        "localTextLen": 2692,
+        "origTextLen": 2692,
+        "textMatch": true,
+        "originalExternal": 75
+      }
+    }
+  },
+  "errors": [],
+  "finishedAt": "2026-11-29T06:32:44.775Z"
+}

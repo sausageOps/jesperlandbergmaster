@@ -1,0 +1,13 @@
+query Site {
+  _site {
+    noIndex
+    faviconMetaTags(variants: [icon, appleTouchIcon, msApplication]) { tag attributes content }
+    globalSeo {
+      siteName titleSuffix twitterAccount facebookPageUrl
+      fallbackSeo {
+        title description twitterCard
+        image { url(imgixParams: { fit: crop, w: 1200, h: 630, auto: format }) alt }
+      }
+    }
+  }
+}

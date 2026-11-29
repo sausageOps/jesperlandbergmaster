@@ -1,0 +1,22 @@
+fragment AssetFragment on FileField {
+  url alt title width height
+  focalPoint { x y }
+  tile: url(imgixParams: {fit: max, w: 1200, auto: format})
+  small: url(imgixParams: {fit: max, w: 600, auto: format})
+  card: url(imgixParams: {fit: crop, w: 1200, h: 630, auto: format})
+  responsiveImage { bgColor }
+  video {
+    mp4High: mp4Url(res: high)
+    mp4Medium: mp4Url(res: medium)
+    thumbnailUrl(format: jpg)
+    width height duration
+  }
+}
+fragment ProjectFragment on ProjectRecord {
+  id slug title description link
+  tags { id title url }
+  awards
+  media { ...AssetFragment }
+  outlined
+}
+query Home { home { featured { ...ProjectFragment } } }
