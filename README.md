@@ -9,8 +9,10 @@ The site does not require the original website's infrastructure to render or
 operate.
 
 > Authorization: full asset/code reuse was confirmed by the requester before
-> implementation. The commercial font (ABC Diatype Plus Variable) and all media
-> are mirrored under that authorization.
+> implementation. All media is mirrored under that authorization. All type is now
+> **Geist Sans** under the SIL Open Font License 1.1 (`public/fonts/Geist/OFL.txt`);
+> the earlier commercial face and the glyph atlases baked from its outlines have
+> been removed from the tree — see `docs/FONT_REPLACEMENT_GEIST.md`.
 
 ## Quick start
 
@@ -43,11 +45,12 @@ content/            Editable canonical data (raw CMS records + resolved app data
 vendor/original/    Pristine downloaded runtime/HTML/payloads (rebuild reference)
 vendor/PATCHES.md   The single documented bundle patch
 public/             The self-contained served site
-  _nuxt/            Original compiled runtime + variable font + transcoder wasm
+  _nuxt/            Original compiled runtime + Geist Sans woff2 + transcoder wasm
   _media/           Localized images/video + manifest.json (URL path+query -> file)
   textures/         65 KTX2 GPU textures + manifest
   models/           award.glb, llama.glb
-  glyphs/           SDF glyph sets (sans-400/500)
+  glyphs/           WebGL curve atlases baked from Geist (sans-400/500)
+  fonts/Geist/      Geist Sans licence (OFL-1.1)
   basis/            Basis transcoder js + wasm
   **/index.html     11 localized SSR routes
   **/_payload.json  11 localized Nuxt payloads

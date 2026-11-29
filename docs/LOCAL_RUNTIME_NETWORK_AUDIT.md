@@ -30,7 +30,7 @@ Raw data: `docs/qa/report.json`; logs: `docs/qa/verify-core*.log`.
 - **Document** — the route's localized `index.html`.
 - **Runtime** — `/_nuxt/DZyj3ghP.js` (entry), route/shared chunks, KTX2 + GLTF
   loader chunks, Basis transcoder JS.
-- **Font** — `/_nuxt/ABCDiatypePlusVariable.DURmIfav.woff2` (status `loaded`,
+- **Font** — `/_nuxt/GeistVariable.woff2` (Geist Sans, OFL-1.1; status `loaded`,  # was ABCDiatypePlusVariable.DURmIfav.woff2 before the font swap
   weight `200 1000`).
 - **Payloads** — `/_payload.json` and per-route `_payload.json` (hydration +
   client-side navigation cache).

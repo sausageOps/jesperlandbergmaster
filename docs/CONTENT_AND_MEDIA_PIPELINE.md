@@ -90,7 +90,8 @@ This is the supported edit path. The rendering engine reads only the schema fiel
 2. **Add files:** place images/videos under `public/_media/` and add entries to `public/_media/manifest.json` keyed by the **path+query** your content references → `{file, contentType, bytes}`. (Or reference already-local paths directly.)
 3. **Textures (optional):** for KTX2, compress your images with Basis `basisu`/`toktx` (Apache-2.0), place in `public/textures/`, and add `pathname → .ktx2` entries to `public/textures/manifest.json`. **Skip this to use the plain-image fallback** — no rendering change needed.
 4. **Rebuild:** `node scripts/build.mjs` (from-content mode) regenerates routes/payloads with your content localized. `node scripts/verify.mjs` re-runs QA.
-5. **Font/glyphs (your own identity):** replace the woff2 with a font you are licensed to use; regenerate the glyph atlas with the MIT `glyphs.mjs` (`node glyphs.mjs <font.woff|ttf|otf> public/glyphs <id>`); update `Yf` face ids if you change weights. **Do not reuse the author's ABC Diatype font or its derived atlases for your own site** (see provenance).
+5. **Font/glyphs:** done — the commercial face and its derived atlases were removed and replaced with **Geist Sans** (OFL-1.1), a variable woff2 plus regenerated atlases baked by the repo's own `scripts/build-glyph-atlas.py`. To swap the face again: put the new woff2 in `vendor/original/` + `public/_nuxt/`, point the `@font-face` in each route at it, and run
+   `python3 scripts/build-glyph-atlas.py <font.ttf> public/glyphs/sans-400.json public/glyphs/sans-400.bin 400` (repeat for 500; pass a codepoint list to control coverage). Update `Yf` face ids in the bundle only if you change the weights. See `FONT_REPLACEMENT_GEIST.md`.
 
 **Nothing in `vendor/original/`, `public/_nuxt/`, or the folio engine needs to change to swap content/media.** The content layer is fully decoupled from rendering.
 

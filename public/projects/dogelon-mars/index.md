@@ -1,14 +1,12 @@
 # Dogelon Mars
 
-> Jesper Landberg — design engineer. 3 awards.
+> Voyagerscape — design studio. 3 awards.
 
 Follow the story of Dogelon Mars as he explores the greatest mysteries of the universe and seeks to return to the planet he once called home with the help of the friends he’s made during his intergalactic travels.
 
-Live site: <https://dogelonmars.com>
-
 ## Credits
 
-- [Griflan](https://griflan.com)
+- Griflan
 - 2024
 
 ## More work

@@ -22,7 +22,7 @@ navigation · **OPT** optional.
 | `basis_transcoder.o4Hde_L7.js` | jesperlandberg.com | Basis transcoder (prefetch) | KTX2 | ERD | ✅ migrated | `public/_nuxt/` + `public/basis/basis_transcoder.js` |
 | `basis_transcoder.wasm` (527 KB) | jesperlandberg.com/basis/ | Basis transcoder WASM | KTX2 | ERD | ✅ migrated | `public/basis/basis_transcoder.wasm` |
 | `basis_transcoder.VXdx5NbI.wasm` | jesperlandberg.com | transcoder fallback URL | KTX2 | ERD | ✅ migrated | `public/_nuxt/basis_transcoder.VXdx5NbI.wasm` |
-| Font `ABCDiatypePlusVariable.woff2` | jesperlandberg.com | ABC Diatype Plus Variable (200–1000), family `sans` | all text | VIS | ✅ migrated | `public/_nuxt/ABCDiatypePlusVariable.DURmIfav.woff2` |
+| Font `ABCDiatypePlusVariable.woff2` | jesperlandberg.com | ABC Diatype Plus Variable (200–1000), family `sans` | all text | VIS | ⛔ **removed** (commercial) | replaced by OFL Geist Sans: `public/_nuxt/GeistVariable.woff2` |
 | Inline CSS (Tailwind + global) | jesperlandberg.com | layout, tokens, breakpoints | all routes | VIS | ✅ migrated | inline in each localized HTML (pristine) |
 | `/_payload.json` + 10 route payloads | jesperlandberg.com | prerendered app data (projects/site/featured) | hydration + client nav | ERD | ✅ migrated | `public/**/_payload.json` (URLs localized) |
 | `/_nuxt/builds/latest.json` | jesperlandberg.com | Nuxt deploy-update check | app plugin | OPT | ✅ migrated | `public/_nuxt/builds/latest.json` |

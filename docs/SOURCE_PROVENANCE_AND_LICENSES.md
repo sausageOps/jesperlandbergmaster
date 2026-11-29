@@ -79,14 +79,14 @@ The author's identity, copy, photography, and video. **Not licensed for reuse in
 
 ---
 
-## Bucket G — Commercial font (third-party, restrictive) ⚠️
+## Bucket G — Commercial font: REMOVED ✅
 
-| Artifact | Provenance | License |
-|----------|-----------|---------|
-| `ABCDiatypePlusVariable.DURmIfav.woff2` (115,148 B) | **ABC Diatype Plus Variable**, Dinamo GmbH (Johannes Breyer, Fabian Harb), © 2020 | **Commercial / paid.** Font metadata: *"Lawful use… excludes modifying, reassembling, renaming, storing on publicly available servers, redistributing and selling."* [1](https://eng.m.fontke.com/font/133660648/detail/) [2](https://fontchecker.vercel.app/font/abc-diatype) |
-| `public/glyphs/sans-{400,500}.{json,bin}` | glyph atlases **derived from this font's outlines** | Inherits the font's restrictions. dom-gpu-text `SKILL.md`: *"Fonts are not part of it: whatever face you bake keeps its own licence."* |
+| Artifact | Provenance | Status |
+|----------|-----------|--------|
+| `ABCDiatypePlusVariable.DURmIfav.woff2` (115,148 B) | **ABC Diatype Plus Variable**, Dinamo GmbH, © 2020. Commercial / paid: *"Lawful use… excludes modifying, reassembling, renaming, storing on publicly available servers, redistributing and selling."* | **Deleted** from `public/_nuxt/` and `vendor/original/`. Zero references remain in HTML, CSS, JS or payloads. |
+| `public/glyphs/sans-{400,500}.{json,bin}` | glyph atlases **derived from the Diatype outlines** (same restrictions — dom-gpu-text `SKILL.md`: *"Fonts are not part of it: whatever face you bake keeps its own licence."*) | **Rebaked from Geist Sans** and overwritten; the Diatype-derived files no longer exist. |
 
-**Implication:** the mirror serves the author's licensed font under the migration authorization. For the user's **own** portfolio, they must **license their own font** (or use an open-license face) and **regenerate the glyph atlas** from it. Do not redistribute ABC Diatype or its derived atlases.
+Replacement: **Geist Sans** (Geist Project Authors / Vercel), **OFL-1.1** — see `FONT_REPLACEMENT_GEIST.md`. Nothing in the tree is derived from ABC Diatype any more.
 
 ---
 

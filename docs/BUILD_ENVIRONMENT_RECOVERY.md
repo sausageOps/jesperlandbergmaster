@@ -45,7 +45,7 @@ What is recoverable about the original dev/build environment, whether the curren
 | `.env` / `.env.example` | **5** — not exposed |
 | Deploy config (netlify/vercel/cloudflare pages), CI workflows | **5** — not exposed (host appears Cloudflare: `cf-cache-status`, cloudflareinsights) |
 | Tests / vitest config | **5** — not exposed |
-| Font build script (woff2 subset) | **5** — not exposed |
+| Font build script (woff2 subset) | **5** — not exposed (no longer needed: the face is now upstream Geist, `public/_nuxt/GeistVariable.woff2`) |
 | Glyph atlas build script (site-side) | **5** — but **recoverable via MIT `glyphs.mjs`** (schema-identical) |
 | Texture compression script (KTX2/Basis) | **5** — not exposed (reproducible with Basis `basisu`/`toktx` CLI, Apache-2.0) |
 | GLTF/model pipeline | **5** — not exposed |
@@ -60,7 +60,7 @@ What is recoverable about the original dev/build environment, whether the curren
 - **Shaders:** authored as GLSL template literals with a custom `#include <chunks>` assembler (`xi`). No external `.glsl` files survive; no shader build step is exposed. In a source project these would be `.glsl`/`.ts` files imported via a Vite plugin (e.g. `vite-plugin-glsl`) — **not recoverable**, must be re-authored.
 - **Glyph atlas:** font (woff/ttf/otf) → `opentype.js` parse → quadratic curve buffer + band index → `{id}.bin` (Float32 vec4 texels) + `{id}.json`. **Editable MIT build script available** (`glyphs.mjs`). Browser still downloads the woff2 for DOM layout.
 - **Textures:** source images → Basis Universal KTX2 compression → `public/textures/*.ktx2` + manifest keyed by exact original URL variant. Reproducible with `basisu`/`toktx` (Apache-2.0). 65 textures.
-- **Font:** `ABCDiatypePlusVariable.DURmIfav.woff2` (115,148 B), `@font-face font-family:sans; font-weight:200 1000; font-display:swap`. **Commercial Dinamo font** — see provenance report.
+- **Font:** at capture time `ABCDiatypePlusVariable.DURmIfav.woff2` (115,148 B), `@font-face font-family:sans; font-weight:200 1000; font-display:swap` (commercial Dinamo font). **Superseded:** the licensed face and its derived atlases were removed; the site now serves **Geist Sans** (OFL-1.1) as `Geist Variable` — see `FONT_REPLACEMENT_GEIST.md`.
 - **CSS:** Tailwind v3-family utilities compiled to inline `<style>` (15,629 chars across 2 blocks in `index.html`); custom breakpoint `s:`; arbitrary values (`max-w-[90rem]`, `px-20`). No separate `.css` file in `_nuxt`.
 
 ---

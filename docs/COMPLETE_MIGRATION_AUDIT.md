@@ -28,7 +28,7 @@ site's own public read-only content token, with the owner's authorization).
 | Textures | **KTX2 / Basis Universal** GPU textures + transcoder WASM | `/textures/manifest.json`, `/basis/basis_transcoder.{js,wasm}` |
 | Text rendering | Custom glyph-band SDF pipeline (`/glyphs/sans-{400,500}.{json,bin}`) | `qn.load()` in bundle |
 | 3D models | `award.glb`, `llama.glb` (GLTF) | `/models/*.glb`, GLTFLoader chunk |
-| Font | **ABC Diatype Plus Variable** (woff2, weight 200–1000), registered as family `sans` | `@font-face` in inline CSS |
+| Font | at capture: ABC Diatype Plus Variable (woff2, weight 200–1000), family `sans`. **Now: Geist Sans** (OFL-1.1), family `Geist Variable` — see `FONT_REPLACEMENT_GEIST.md` | `@font-face` in inline CSS |
 | Styling | Tailwind (custom breakpoints 650/1100/1300/1400) + custom global CSS | inline `<style>` blocks |
 | Newsletter | Nitro server route `POST /api/subscribe` (double opt-in, honeypot) | bundle submit handler; live 400 probe |
 | Content negotiation | Every route also serves Markdown (`.md` suffix / `Accept: text/markdown`) | `link rel=alternate`, `llms.txt` |
