@@ -22,6 +22,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inertOutboundAnchors, stripSameAs, applyRules, inertMarkdownLinks, blankPayloadUrls, normalizeGalleryPanels, IDENTITY_RULES, BIO_RULES, PAYLOAD_RULES, TXT_RULES, OUTBOUND_HOSTS } from './rebrand.mjs';
 import { tagRewrite, CHUNK_RULES, BUNDLE_RULES } from './rebrand-bundle.mjs';
+import { patchHomeChunk, patchHomeHtml } from './gallery-vertical.mjs';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const pub = path.join(root, 'public');
@@ -103,7 +104,8 @@ function rebrandHtml(html, name) {
 let htmlCount = 0, payloadCount = 0;
 for (const r of routes) {
   const htmlSrc = fs.readFileSync(path.join(root, 'vendor/original/pages', r.html), 'utf8');
-  const html = rebrandHtml(localizeUrls(htmlSrc), r.html);
+  let html = rebrandHtml(localizeUrls(htmlSrc), r.html);
+  if (r.url === '/') html = patchHomeHtml(html);
   const outPath = path.join(pub, r.out);
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
   fs.writeFileSync(outPath, html);
@@ -157,7 +159,8 @@ for (const f of fs.readdirSync(path.join(root, 'vendor/original'))) {
   const src = path.join(root, 'vendor/original', f);
   const outP = path.join(pub, '_nuxt', f);
   const before = fs.readFileSync(src, 'utf8');
-  const after = tagRewrite(before.replace(PATCH_FROM, PATCH_TO), CHUNK_RULES, { strict: false }).text;
+  let after = tagRewrite(before.replace(PATCH_FROM, PATCH_TO), CHUNK_RULES, { strict: false }).text;
+  if (f === 'mriNB3Nt.js') after = patchHomeChunk(after);
   if (after !== before) {
     fs.writeFileSync(outP, after);
     console.log(`  patched chunk ${f}`);
@@ -172,21 +175,36 @@ for (const f of fs.readdirSync(path.join(root, 'vendor/original'))) {
   ].join('\n');
   fs.writeFileSync(path.join(root, 'vendor/PATCHES.md'),
     `# Runtime patches\n\n` +
-    `All bundle edits are applied by \`scripts/build.mjs\` through \`scripts/rebrand-bundle.mjs\`.\n` +
-    `Each rule declares the exact number of occurrences it expects; a mismatch aborts the\n` +
+    `Bundle edits are applied by \`scripts/build.mjs\` through \`scripts/rebrand-bundle.mjs\`\n` +
+    `and \`scripts/gallery-vertical.mjs\`. Each patch checks its expected occurrences;\n` +
+    `a mismatch aborts the\n` +
     `build rather than shipping a silently half-patched runtime. Pristine originals stay\n` +
     `in \`vendor/original/\`.\n\n` +
     `## ${bundleName}\n` +
     `- \`${PATCH_FROM}\` -> \`${PATCH_TO}\` (1 occurrence)\n` +
     `- Reason: guarantees content fetches never reach the upstream CMS even on a payload cache miss. The local shim serves the identical dataset from content/.\n\n` +
     `## Gallery panel geometry (mriNB3Nt.js + SSR markup)\n` +
-    `Panels are sized \`height × imageAspect\`, so a project whose image is 1372×1029\n` +
-    `drew narrower than one whose image is 2048×1204. Every gallery card is pinned to the\n` +
-    `Casa Di Solare frame (2048 / 1204) in BOTH the SSR markup and the runtime, so width,\n` +
-    `height, aspect and radius are identical across the run. The WebGL mirror reads the box\n` +
-    `back off the DOM, so the two must agree. Images keep a per-project cover fit\n` +
-    `(\`u_sizeA\` still takes each project's own source size), so a wider frame crops the\n` +
-    `picture instead of stretching it.\n\n` +
+    `The home-only patch replaces the Casa aspect with independently sized Siena-reference\n` +
+    `viewport boxes in both SSR and runtime. Width breakpoints are 480 and 768px, with a\n` +
+    `1920px track cap; the original controller breakpoint remains 650px. The WebGL mirror\n` +
+    `reads the box from the DOM and images retain their per-project cover fit. Other route\n` +
+    `markup retains its existing normalization.\n\n` +
+    `## Desktop/tablet vertical gallery (mriNB3Nt.js + home SSR)\n` +
+    `The home-only patch in \`scripts/gallery-vertical.mjs\` replaces the desktop\n` +
+    `carousel with a vertical controller and responsive layout at 650px and up.\n` +
+    `The mobile column, shared input plugin, folio and shaders remain unchanged.\n` +
+    `It also anchors the home floor and clears stale intro-bar clips for this mode.\n\n` +
+    `## Flat desktop/tablet gallery panels (home chunk only)\n` +
+    `The home patch neutralizes the card ribbon, lean and hover dent uniforms at\n` +
+    `650px and above; title and strip-pill poses follow the flat cards. The original\n` +
+    `shader, geometry, mobile path, project routes and floor shader are unchanged.\n\n` +
+    `## Desktop/tablet mobile-reference edge and scroll response\n` +
+    `The home patch reuses the mobile WebGL viewport veil. It samples the mobile\n` +
+    `scroll-bulge field and its local tangent at each card centre, moving and tilting\n` +
+    `the flat card, title and pill together without per-vertex curvature. The desktop\n` +
+    `column also uses the mobile input target and parking margin. On desktop home,\n` +
+    `the floor grid and its reflection are disabled while its base lighting remains;\n` +
+    `the original grid setting is restored on mobile or when leaving home.\n\n` +
     `## Rebrand + link-behaviour cleanup (all bundles)\n` +
     `Every outbound destination — the previous owner's social accounts and email, the project\n` +
     `CTA destinations and the credited-studio tag destinations — is removed from both the\n` +

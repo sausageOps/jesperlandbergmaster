@@ -1,0 +1,21 @@
+# Flat gallery panels — rendering audit and verification
+
+## Source of deformation
+
+The DOM track and card boxes are rectangular. Their transforms only translate cards vertically. The visible card is a WebGL plane mirrored from each DOM rect, not the DOM box itself. In `DZyj3ghP.js`, the `pF` vertex shader applies `sheet(w)` (ribbon roll, y-wave and velocity-dependent movement), `lean(w, u_sheetP)` (nonlinear depth ramp), and a hover `sheetDome` dent. `bulge(w)` is another shared displacement used by other modes; the desktop home card path already supplies zero bulge. `cardPose` and `applyPose` supply the ribbon/lean uniforms from `sheet()` on non-small screens. `setVelocity` changes that sheet's motion response during scroll. Titles and strip pills have their own matching sheet and lean transforms.
+
+## Change
+
+The home-route patch in `scripts/gallery-vertical.mjs` scopes a flat pose to cards inside `.gallery-vertical-track` at the existing desktop/tablet breakpoint (650px). It makes `cardPose` return a null sheet, so the existing `applyPose` zeros the card's `u_sheetW`, `u_sheetD`, `u_sheetV`, `u_leanA` and `u_leanW`. It sets each home card's `u_dent` to zero, including while hovering, and restores original dent values on the mobile breakpoint or home unmount. The title and strip-pill sync wrappers zero their corresponding sheet/lean values so they remain aligned to the flat cards. The floor continues to use the original sheet and floor uniforms. Original methods are restored on home unmount.
+
+No vertex/fragment shader source, mesh geometry, CSS, scroll controller, texture, image dimensions or UV cover calculation was changed. Rounded corners are intentionally retained. Since the original fragment lighting derives its shading from the now-flat sheet normal, its resulting light/shade can differ naturally even though color constants, assets and shader source are unchanged.
+
+## Browser verification
+
+Chromium headless with software WebGL against the running Preview app, height 900px, DPR 1. At each of 768, 834, 1024, 1280, 1440 and 1920px, synthesized wheel input brought all eight projects fully into the viewport. For every fully visible card the test checked aspect ratio 2048:1204, a bound texture, visible alpha and unclipped state, and zero `u_sheetW`, `u_sheetD`, `u_sheetV`, `u_leanA`, `u_leanW`, `u_dent` and `u_bulgeA`. All eight passed at all six widths, with no uncaught page exceptions or HTTP error responses. Captured rendered frames are in `flat/{width}-{index}.png`; each numbered frame includes one or more newly visited projects. These captures show the flat silhouettes and original floor grid, including while scrolling. Geometry and UV-cover code are unchanged; this is not a separate pixel-level image-stretch test.
+
+At 1280px, pointer hover reached `u_hover=1` while `u_dent=0`, card sheet/lean widths were zero, title and strip-pill sheet widths were zero, and the floor remained visible (`u_alpha=0.9`). Casa Di Solare opened and its close control returned home. At 834px a simulated touch swipe moved the gallery; see `flat/834-touch.png`. These inputs were simulated rather than tested on physical hardware.
+
+At mobile widths 320, 375, 390 and 430px, the pre-flat home chunk was served by request interception and compared to the new chunk. All eight cards' measured positions, dimensions, radii and dent/sheet/lean uniforms, and the track gap, matched at each width. `flat/mobile-{width}.png` captures the new output; exact screenshot pixel identity is not asserted because video and animations vary by capture time. An 834 → 390 → 834 resize confirmed the dent value was restored on mobile (0.1) and reset for desktop (0), and the appropriate gap remained in each mode. Shared runtime, mobile CSS, mobile controller, shaders and geometry remain unchanged.
+
+The pre-existing hydration mismatch warning and occasionally cancelled video requests described in `REPORT.md` remain. `npm run build`, JavaScript syntax checking and `git diff --check` pass. Earlier `after/834.png` and `after/834-wheel.png` were recaptured from the pre-flat, large-gap home chunk after they were inadvertently overwritten during this verification; their exact original pixels may differ because of video and animation timing.

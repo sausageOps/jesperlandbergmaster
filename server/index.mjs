@@ -49,7 +49,11 @@ function sendFile(res, filePath, status = 200, extraHeaders = {}, range) {
   const headers = {
     'Content-Type': ct,
     'Accept-Ranges': 'bytes',
-    'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600',
+    // The home chunk is rebuilt in place under its original upstream filename.
+    // Revalidate it on every navigation so a previously cached version cannot
+    // keep serving an outdated gallery after a build or deployment.
+    'Cache-Control': ext === '.html' || filePath === path.join(pub, '_nuxt/mriNB3Nt.js')
+      ? 'no-cache' : 'public, max-age=3600',
     ...extraHeaders,
   };
   if (range && (ext === '.mp4' || ext === '.webm')) {

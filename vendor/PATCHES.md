@@ -1,7 +1,8 @@
 # Runtime patches
 
-All bundle edits are applied by `scripts/build.mjs` through `scripts/rebrand-bundle.mjs`.
-Each rule declares the exact number of occurrences it expects; a mismatch aborts the
+Bundle edits are applied by `scripts/build.mjs` through `scripts/rebrand-bundle.mjs`
+and `scripts/gallery-vertical.mjs`. Each patch checks its expected occurrences;
+a mismatch aborts the
 build rather than shipping a silently half-patched runtime. Pristine originals stay
 in `vendor/original/`.
 
@@ -10,13 +11,30 @@ in `vendor/original/`.
 - Reason: guarantees content fetches never reach the upstream CMS even on a payload cache miss. The local shim serves the identical dataset from content/.
 
 ## Gallery panel geometry (mriNB3Nt.js + SSR markup)
-Panels are sized `height × imageAspect`, so a project whose image is 1372×1029
-drew narrower than one whose image is 2048×1204. Every gallery card is pinned to the
-Casa Di Solare frame (2048 / 1204) in BOTH the SSR markup and the runtime, so width,
-height, aspect and radius are identical across the run. The WebGL mirror reads the box
-back off the DOM, so the two must agree. Images keep a per-project cover fit
-(`u_sizeA` still takes each project's own source size), so a wider frame crops the
-picture instead of stretching it.
+The home-only patch replaces the Casa aspect with independently sized Siena-reference
+viewport boxes in both SSR and runtime. Width breakpoints are 480 and 768px, with a
+1920px track cap; the original controller breakpoint remains 650px. The WebGL mirror
+reads the box from the DOM and images retain their per-project cover fit. Other route
+markup retains its existing normalization.
+
+## Desktop/tablet vertical gallery (mriNB3Nt.js + home SSR)
+The home-only patch in `scripts/gallery-vertical.mjs` replaces the desktop
+carousel with a vertical controller and responsive layout at 650px and up.
+The mobile column, shared input plugin, folio and shaders remain unchanged.
+It also anchors the home floor and clears stale intro-bar clips for this mode.
+
+## Flat desktop/tablet gallery panels (home chunk only)
+The home patch neutralizes the card ribbon, lean and hover dent uniforms at
+650px and above; title and strip-pill poses follow the flat cards. The original
+shader, geometry, mobile path, project routes and floor shader are unchanged.
+
+## Desktop/tablet mobile-reference edge and scroll response
+The home patch reuses the mobile WebGL viewport veil. It samples the mobile
+scroll-bulge field and its local tangent at each card centre, moving and tilting
+the flat card, title and pill together without per-vertex curvature. The desktop
+column also uses the mobile input target and parking margin. On desktop home,
+the floor grid and its reflection are disabled while its base lighting remains;
+the original grid setting is restored on mobile or when leaving home.
 
 ## Rebrand + link-behaviour cleanup (all bundles)
 Every outbound destination — the previous owner's social accounts and email, the project

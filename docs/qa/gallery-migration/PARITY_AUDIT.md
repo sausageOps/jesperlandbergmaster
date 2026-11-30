@@ -1,0 +1,13 @@
+# Mobile scroll parity — investigation before changes
+
+## Live code inspected
+
+At <=649px the home component selects `at` from `CSMsEA09.js`; at >=650px the home-only `ie` controller from `scripts/gallery-vertical.mjs` runs instead. Both consume the same `vs` wheel/touch event source from `DZyj3ghP.js` (wheel multiplier 1.25, discrete-wheel smoothing 0.22, touch multiplier 3.25 and release inertia 35). The mobile target receives the delta directly, unless navigation is active or Ctrl is held; the existing desktop target was additionally compressed with `tanh((target-current)/viewportHeight)`. Both lerp current towards target with `0.1 * min(ratio,2)`, round to 0.01px, and wrap in original project order. Mobile parks beyond a 0.25-viewport margin; desktop used 0.5.
+
+On mobile the controller sends target-minus-current to `setScroll`: `v=tanh(residual/500)`, `bulge=sign(v)*v²*0.22*halfHeight`. Cards, their titles and strip pills receive 1.3 times that value as `u_bulgeA`; the vertex shader adds `u_bulgeA * (1-clamp(worldY/halfHeight,-1,1)²)` to each vertex's Z. The animation responds to acceleration, decays with the same scroll residual, and changes sign on reversal. The camera projects this depth into position and apparent scale. There is no separate per-card scale, rotation, opacity or viewport-progress transition in the mobile column; visibility is wrapping/parking plus the fixed edge veil. The deformation changes the surface normal continuously, however: the local depth slope is `-2 * u_bulgeA * worldY / halfHeight²` inside the unclamped range. That local orientation was absent from the prior desktop rigid-centre-depth approximation.
+
+The mobile viewport veil and all mobile code remain unchanged. An exact copy of the mobile quadratic Z field would bend panels; a rigid tangent plane can match its centre position and local orientation but cannot match all vertices simultaneously.
+
+## Controlled pre-change observation
+
+Using Chromium against Preview, with a direct `vs` event of +600px at mobile 390×844 and desktop 1280×900, the first callback after a capped ratio-2 tick reported residuals approximately 480.0px mobile and 419.6px desktop. The difference is the desktop `tanh` target clamp; subsequent mobile residuals decayed 480 → 384 → 307 at that ratio. Both mobile and desktop were at alpha 1, with mobile's mesh quaternion identity because its local orientation comes from vertex displacement, while desktop's rigid plane remained identity regardless of position. These captures use software WebGL and are not a physical-device latency measurement. The same signed quadratic field is used for first, middle and last cards, based on their individual screen Y; differences are positional, not project-specific.
