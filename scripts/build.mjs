@@ -198,23 +198,24 @@ for (const f of fs.readdirSync(path.join(root, 'vendor/original'))) {
     `The home patch neutralizes the card ribbon, lean and hover dent uniforms at\n` +
     `650px and above; title and strip-pill poses follow the flat cards. The original\n` +
     `shader, geometry, mobile path, project routes and floor shader are unchanged.\n\n` +
-    `## Desktop/tablet per-frame scroll cost\n` +
-    `The home patch tags the panels its own controller owns at measure time, so the\n` +
-    `per-frame hooks test track membership with a property read instead of one\n` +
-    `\`closest()\` walk per card, title and pill (measured: 43.9 -> 20.0 ancestor walks\n` +
-    `per render tick at >=650px, mobile unchanged). The card field is memoised per\n` +
-    `panel per frame and derives its half-height directly from the camera instead of\n` +
-    `allocating a sheet; quaternions are reused scratch objects; the floor anchor\n` +
-    `reuses the rect the controller already measured instead of forcing a layout read;\n` +
-    `and a settled panel no longer rewrites an identical translate3d every frame.\n` +
-    `Mobile geometry, controller, shaders and renderer are untouched.\n\n` +
-    `## Desktop/tablet mobile-reference edge and scroll response\n` +
-    `The home patch reuses the mobile WebGL viewport veil. It samples the mobile\n` +
-    `scroll-bulge field and its local tangent at each card centre, moving and tilting\n` +
-    `the flat card, title and pill together without per-vertex curvature. The desktop\n` +
-    `column also uses the mobile input target and parking margin. On desktop home,\n` +
-    `the floor grid and its reflection are disabled while its base lighting remains;\n` +
-    `the original grid setting is restored on mobile or when leaving home.\n\n` +
+    `## Desktop/tablet continuous ribbon (home chunk only)\n` +
+    `The >=650px home controller moves the gallery as one track, the way the mobile\n` +
+    `column does: the eased scroll is reduced to a single ribbon period (the whole\n` +
+    `sequence plus one row gap, i.e. mobile's scrollHeight + rowGap) and every panel\n` +
+    `is placed by adding whole periods to that one value. Panels keep their measured\n` +
+    `rects, so their relative spacing is constant by construction; there is no perf-\n` +
+    `card scroll animation, momentum or snapping. Panels are plain coplanar planes:\n` +
+    `the card sheet/lean terms and the hover dent are held at zero and every card,\n` +
+    `title and strip pill keeps identity orientation, so no panel bends, twists,\n` +
+    `recedes or drifts relative to its neighbours. Mobile geometry, controller,\n` +
+    `shaders and renderer are untouched.\n\n` +
+    `## Desktop/tablet mobile-reference edge\n` +
+    `The home patch reuses the mobile WebGL viewport veil: its alpha follows the\n` +
+    `same exponential as the mobile column instead of fading out on desktop. The\n` +
+    `veil's shader, edge width, draw order and hideHome transition are unchanged.\n` +
+    `On desktop home the floor grid and its reflection are disabled while its base\n` +
+    `lighting remains; the original grid setting is restored on mobile or when\n` +
+    `leaving home.\n\n` +
     `## Rebrand + link-behaviour cleanup (all bundles)\n` +
     `Every outbound destination — the previous owner's social accounts and email, the project\n` +
     `CTA destinations and the credited-studio tag destinations — is removed from both the\n` +

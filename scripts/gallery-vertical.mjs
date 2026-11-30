@@ -38,15 +38,24 @@ const verticalController = `ie=({track:S,velocity:_,enabled:b=!0})=>{
     w=f.map(n=>{const s=O(n);return{el:n,start:s.top-u,end:s.bottom,out:!0,y:NaN,base:{left:s.left,top:s.top,width:s.width,height:s.height}}});
     if(!w.length)return;
     const e=parseFloat(getComputedStyle(S.value).rowGap)||0,t=w[0];
-    v=w[w.length-1].end+e-(t.start+u);
+    // One ribbon period: the whole sequence plus one row gap, i.e. the distance
+    // after which the track repeats. This is the mobile column's
+    // scrollHeight + rowGap; reducing to it is what keeps the sequence whole.
+    v=w[w.length-1].end+e-t.base.top;
     p!==null&&Math.abs(u-i)>.5?j(p):C(w,v,a.a,!0);
   };
   const C=(f,u,e,t=!1)=>{
     if(!f||u<=0)return;
     // Match the mobile column's quarter-viewport parking margin.
     const l=h.wh*.25;
+    // ONE progression for the whole ribbon. The eased scroll is reduced to the
+    // track period once, and every panel is placed by adding whole periods, so
+    // each panel sits a whole cycle away from that single value. Panels keep
+    // their measured rects, so their relative spacing is constant by
+    // construction and nothing is animated per card.
+    const p=((e%u)+u)%u;
     for(const n of f){
-      const s=V.utils.wrap(-(u-n.end),n.end,e);
+      const s=p+u*Math.floor((n.end-p)/u);
       if(s>n.start-l&&s<n.end+l||t)n.out=!1,n.el._parked=!1;
       else if(n.out){n.el._parked=!0;continue}else n.out=!0;
       // A settled panel would otherwise rewrite the same translate3d every
@@ -87,93 +96,48 @@ const verticalController = `ie=({track:S,velocity:_,enabled:b=!0})=>{
 // the floor continues using its original perspective sheet settings.
 const flatHomeCards = `
 const originalCardPose=r.cardPose,originalSyncTitles=r.syncTitles,originalSyncPill=r.syncPill;
-const originalDesktopColumnDelta=r.desktopColumnDelta;
-const dentValues=new Map(),attachmentRotations=new Map();
-const horizontalAxis=r.core.camera.position.clone().set(1,0,0);
-let homeColumnDelta=0;
-// Mobile's quadratic Z field: use its value AND its local derivative at the
-// card centre. A rigid tangent plane matches centre depth and orientation while
-// never applying that nonlinear field to individual vertices.
-r.desktopColumnDelta=delta=>{homeColumnDelta=delta};
-const quaternion=r.core.camera.quaternion.constructor,poseQuat=new quaternion(),tiltQuat=new quaternion();
-const fieldCache=new WeakMap(),emptyField={depth:0,angle:0,y:0};
-// sheet().H is tan(fov/2) * camera z. Deriving it directly keeps the camera's
-// current value (routes can move it) without allocating a sheet object, and the
-// measured rect the controller already publishes removes the layout read.
-const sheetHalfHeight=()=>Math.tan(r.core.camera.fov*Math.PI/360)*r.core.camera.position.z;
-// One card asks for its field three times a frame (its own pose, its title and
-// its strip pill). Both inputs are identical within a frame, so memoise it.
-const cardField=el=>{
-  if(g.small||!el?.isConnected||!el._gvTrack||!g.wh)return emptyField;
-  const box=el._vrect;
-  if(!box)return emptyField;
-  const hit=fieldCache.get(el);
-  if(hit&&hit.delta===homeColumnDelta&&hit.top===box.top)return hit.field;
-  const halfHeight=sheetHalfHeight();
-  const y=halfHeight*(1-2*(box.top+box.height/2)/g.wh);
-  const t=Math.max(-1,Math.min(1,y/halfHeight)),v=Math.tanh(homeColumnDelta/500);
-  const amplitude=v*Math.abs(v)*.22*halfHeight*1.3;
-  const slope=Math.abs(t)<1?-2*amplitude*t/halfHeight:0;
-  const field={depth:amplitude*(1-t*t),angle:Math.atan(slope),y};
-  fieldCache.set(el,{delta:homeColumnDelta,top:box.top,field});
-  return field;
-};
-// Apply the same rigid transformation about the card centre to its caption or
-// strip pill. Save their prior orientations so mobile and route changes restore
-// the original meshes, rather than inheriting desktop's temporary tilt.
-const followCard=(mesh,el)=>{
-  if(!mesh||!el)return;
-  const field=cardField(el),dy=mesh.position.y-field.y;
-  mesh.position.y=field.y+Math.cos(field.angle)*dy;
-  mesh.position.z+=field.depth+Math.sin(field.angle)*dy;
-  let base=attachmentRotations.get(mesh);
-  if(!base)attachmentRotations.set(mesh,base=mesh.quaternion.clone());
-  mesh.quaternion.copy(base).multiply(tiltQuat.setFromAxisAngle(horizontalAxis,field.angle));
-};
+const dentValues=new Map();
 const restoreDents=()=>{for(const [uniform,value] of dentValues)uniform.value=value;dentValues.clear()};
-const restoreRotations=()=>{for(const [mesh,rotation] of attachmentRotations)mesh.quaternion.copy(rotation);attachmentRotations.clear()};
+// Desktop/tablet panels are plain, coplanar planes driven only by the shared
+// track progression: the card shader already renders flat when its sheet, lean
+// and dent terms are zero, so each card, title and strip pill keeps identity
+// orientation and the rect the controller measured. No per-panel depth, tilt,
+// drift or follow offset is applied, which is what keeps neighbouring panels
+// welded together at every scroll speed and in both directions.
 r.cardPose=function(el){
   const pose=originalCardPose.call(r,el);
   if(!g.small&&pose&&el?._gvTrack){
     pose.sheet=null;
-    const field=cardField(el),card=r.reg.get(el.dataset.id);
-    pose.pos.z+=field.depth;
-    // applyPose copies this immediately; a shared scratch quaternion avoids an
-    // allocation per card per frame.
-    if(card?.mesh)pose.quat=poseQuat.setFromAxisAngle(horizontalAxis,field.angle);
-    const dent=card?.mesh?.material?.uniforms?.u_dent;
+    const dent=r.reg.get(el.dataset.id)?.mesh?.material?.uniforms?.u_dent;
     if(dent){if(!dentValues.has(dent))dentValues.set(dent,dent.value);dent.value=0}
   }
   return pose;
 };
 r.syncTitles=function(sheet,dt){
-  if(g.small){restoreDents();restoreRotations();return originalSyncTitles.call(r,sheet,dt)}
+  if(g.small){restoreDents();return originalSyncTitles.call(r,sheet,dt)}
   // The shared method fades the veil out on desktop. Start from its previous
   // alpha and apply the exact mobile exponential instead, retaining its shader,
   // edge width, draw order and existing hideHome transition.
   const veil=r.veil,previous=veil?.material.uniforms.u_alpha.value;
   const result=originalSyncTitles.call(r,{A:0,W:0,D:0,V:0,T:sheet.T,C:sheet.C},dt);
   if(veil&&!r.veilOut){const alpha=veil.material.uniforms.u_alpha;alpha.value=previous+((r.texts.length?1:0)-previous)*(1-Math.exp(-8*dt))}
-  for(const title of r.texts)if(title.card&&!title.card._parked&&title.card._gvTrack)followCard(title.mesh,title.card);
   return result;
 };
 r.syncPill=function(pill,...args){
   const result=originalSyncPill.call(r,pill,...args);
   if(!g.small&&pill.strip&&pill.el){
     // A pill never changes parent for the life of its element, so resolve the
-    // track and its card once instead of twice per frame.
+    // track once instead of every frame.
     const el=pill.el,
       inTrack=el._gvInTrack!==void 0?el._gvInTrack:(el._gvInTrack=!!el.closest(".gallery-vertical-track"));
     if(inTrack){
       const u=pill.mesh.material.uniforms;
       u.u_sheetW.value=0;u.u_sheetD.value=0;u.u_sheetV.value=0;u.u_leanA.value=0;u.u_leanW.value=0;
-      const card=el._gvCard||(el._gvCard=el.closest('[data-gl="card"]'));
-      followCard(pill.mesh,card);
     }
   }
   return result;
 };
-P(()=>{restoreDents();restoreRotations();r.cardPose=originalCardPose;r.syncTitles=originalSyncTitles;r.syncPill=originalSyncPill;if(originalDesktopColumnDelta===undefined)delete r.desktopColumnDelta;else r.desktopColumnDelta=originalDesktopColumnDelta});
+P(()=>{restoreDents();r.cardPose=originalCardPose;r.syncTitles=originalSyncTitles;r.syncPill=originalSyncPill});
 `;
 
 export function patchHomeChunk(input) {
@@ -186,7 +150,8 @@ export function patchHomeChunk(input) {
   out = out.slice(0, start) + verticalController + out.slice(end);
   out = replaceOnce(out, 'c as ne}from"./CSMsEA09.js"', 'c as ne,e as __galleryInput}from"./CSMsEA09.js"', 'home navigation input guard');
   out = replaceOnce(out, 'ne({axis:z(()=>g.small?"y":"x")})', 'ne({axis:z(()=>"y")})', 'home mouse drag axis');
-  out = replaceOnce(out, 'ie({track:p,velocity:e=>r.setVelocity(e),enabled:z(()=>!g.small)})', 'ie({track:p,velocity:e=>{r.setVelocity(e);r.desktopColumnDelta?.(e)},enabled:z(()=>!g.small)})', 'desktop column residual');
+  // The controller reports its residual velocity to the shared setVelocity,
+  // exactly as the vendor component's own carousel does; no home-only hook.
   // Intro bars can be reattached to offscreen cards before their bar clip is
   // cleared. Clear that stale intro clip once the desktop home cards register.
   out = replaceOnce(out, 'r.showHome(v.value,i.value),r.preloadAll(i.value)', 'r.showHome(v.value,i.value).then(()=>{if(!g.small)for(const card of r.cards){const clip=card.mesh.material.uniforms.u_clipOn;if(clip)clip.value=0}}),r.preloadAll(i.value)', 'home intro clip cleanup');

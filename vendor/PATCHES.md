@@ -28,24 +28,25 @@ The home patch neutralizes the card ribbon, lean and hover dent uniforms at
 650px and above; title and strip-pill poses follow the flat cards. The original
 shader, geometry, mobile path, project routes and floor shader are unchanged.
 
-## Desktop/tablet per-frame scroll cost
-The home patch tags the panels its own controller owns at measure time, so the
-per-frame hooks test track membership with a property read instead of one
-`closest()` walk per card, title and pill (measured: 43.9 -> 20.0 ancestor walks
-per render tick at >=650px, mobile unchanged). The card field is memoised per
-panel per frame and derives its half-height directly from the camera instead of
-allocating a sheet; quaternions are reused scratch objects; the floor anchor
-reuses the rect the controller already measured instead of forcing a layout read;
-and a settled panel no longer rewrites an identical translate3d every frame.
-Mobile geometry, controller, shaders and renderer are untouched.
+## Desktop/tablet continuous ribbon (home chunk only)
+The >=650px home controller moves the gallery as one track, the way the mobile
+column does: the eased scroll is reduced to a single ribbon period (the whole
+sequence plus one row gap, i.e. mobile's scrollHeight + rowGap) and every panel
+is placed by adding whole periods to that one value. Panels keep their measured
+rects, so their relative spacing is constant by construction; there is no perf-
+card scroll animation, momentum or snapping. Panels are plain coplanar planes:
+the card sheet/lean terms and the hover dent are held at zero and every card,
+title and strip pill keeps identity orientation, so no panel bends, twists,
+recedes or drifts relative to its neighbours. Mobile geometry, controller,
+shaders and renderer are untouched.
 
-## Desktop/tablet mobile-reference edge and scroll response
-The home patch reuses the mobile WebGL viewport veil. It samples the mobile
-scroll-bulge field and its local tangent at each card centre, moving and tilting
-the flat card, title and pill together without per-vertex curvature. The desktop
-column also uses the mobile input target and parking margin. On desktop home,
-the floor grid and its reflection are disabled while its base lighting remains;
-the original grid setting is restored on mobile or when leaving home.
+## Desktop/tablet mobile-reference edge
+The home patch reuses the mobile WebGL viewport veil: its alpha follows the
+same exponential as the mobile column instead of fading out on desktop. The
+veil's shader, edge width, draw order and hideHome transition are unchanged.
+On desktop home the floor grid and its reflection are disabled while its base
+lighting remains; the original grid setting is restored on mobile or when
+leaving home.
 
 ## Rebrand + link-behaviour cleanup (all bundles)
 Every outbound destination — the previous owner's social accounts and email, the project
