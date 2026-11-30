@@ -205,10 +205,20 @@ for (const f of fs.readdirSync(path.join(root, 'vendor/original'))) {
     `is placed by adding whole periods to that one value. Panels keep their measured\n` +
     `rects, so their relative spacing is constant by construction; there is no perf-\n` +
     `card scroll animation, momentum or snapping. Panels are plain coplanar planes:\n` +
-    `the card sheet/lean terms and the hover dent are held at zero and every card,\n` +
-    `title and strip pill keeps identity orientation, so no panel bends, twists,\n` +
-    `recedes or drifts relative to its neighbours. Mobile geometry, controller,\n` +
-    `shaders and renderer are untouched.\n\n` +
+    `the card sheet/lean terms and the hover dent are held at zero, so no panel\n` +
+    `bends, twists or dents. Mobile geometry, controller, shaders and renderer are\n` +
+    `untouched.\n\n` +
+    `## Desktop/tablet scroll-linked body response (home chunk only)\n` +
+    `The mobile sheet answers a gesture through the renderer's smoothed scroll\n` +
+    `signal. At 650px and above the same signal drives ONE rigid body transform for\n` +
+    `the whole track - a lean about the viewport centre plus a pull-back along Z -\n` +
+    `so the ribbon responds to position and velocity without any panel deforming:\n` +
+    `all on-screen cards, titles and strip pills receive the identical quaternion\n` +
+    `and the identical offset, and every panel stays a flat, coplanar plane. The\n` +
+    `lean and pull are advanced in wall-clock time from the pending scroll the\n` +
+    `track reports, settle to exactly zero when the gesture eases out, and are\n` +
+    `removed with the home component. Nothing is derived per card, so there is no\n` +
+    `per-panel lag, drift or momentum.\n\n` +
     `## Desktop/tablet mobile-reference edge\n` +
     `The home patch reuses the mobile WebGL viewport veil: its alpha follows the\n` +
     `same exponential as the mobile column instead of fading out on desktop. The\n` +

@@ -35,10 +35,21 @@ sequence plus one row gap, i.e. mobile's scrollHeight + rowGap) and every panel
 is placed by adding whole periods to that one value. Panels keep their measured
 rects, so their relative spacing is constant by construction; there is no perf-
 card scroll animation, momentum or snapping. Panels are plain coplanar planes:
-the card sheet/lean terms and the hover dent are held at zero and every card,
-title and strip pill keeps identity orientation, so no panel bends, twists,
-recedes or drifts relative to its neighbours. Mobile geometry, controller,
-shaders and renderer are untouched.
+the card sheet/lean terms and the hover dent are held at zero, so no panel
+bends, twists or dents. Mobile geometry, controller, shaders and renderer are
+untouched.
+
+## Desktop/tablet scroll-linked body response (home chunk only)
+The mobile sheet answers a gesture through the renderer's smoothed scroll
+signal. At 650px and above the same signal drives ONE rigid body transform for
+the whole track - a lean about the viewport centre plus a pull-back along Z -
+so the ribbon responds to position and velocity without any panel deforming:
+all on-screen cards, titles and strip pills receive the identical quaternion
+and the identical offset, and every panel stays a flat, coplanar plane. The
+lean and pull are advanced in wall-clock time from the pending scroll the
+track reports, settle to exactly zero when the gesture eases out, and are
+removed with the home component. Nothing is derived per card, so there is no
+per-panel lag, drift or momentum.
 
 ## Desktop/tablet mobile-reference edge
 The home patch reuses the mobile WebGL viewport veil: its alpha follows the

@@ -94,33 +94,74 @@ described — eight small animations, not one track.
   `scrollHeight + rowGap`, and the placement rule is the same residue rule as the phone's
   `wrap` window. No panel owns scroll state any more.
 
-* **flat pose**: `cardPose` only nulls the sheet and zeroes `u_dent`; titles and strip pills
-  keep identity orientation and the rect the controller measured. The deleted symbols are
-  `cardField`, `followCard`, `attachmentRotations`, `tiltQuat`, `poseQuat`,
-  `sheetHalfHeight`, `desktopColumnDelta` - no depth, tilt, drift or follow offset exists in
-  the built chunk (verified by grep: 0 occurrences).
+* **flat pose**: `cardPose` nulls the sheet and zeroes `u_dent`, so every panel is a flat,
+  coplanar plane drawn from the rect the controller measured. The per-card field symbols
+  (`cardField`, `followCard`, `attachmentRotations`, `tiltQuat`, `poseQuat`,
+  `sheetHalfHeight`, `desktopColumnDelta`) are absent from the built chunk (verified by
+  grep: 0 occurrences).
 
 The shader, geometry, corner masks, textures, dimensions, spacing, typography, floor,
 background and open/close transitions are untouched. Scroll input, easing and inertia remain
 the shared plugin's: normal wheel/trackpad scroll, no snapping and no custom momentum.
 
-## 4. Panels stay flat - measured
+## 3b. Scroll-linked response, at track level
 
-Settled scroll runs, per-frame sampler over the WebGL meshes (`posefield.mjs`):
+The phone's sheet answers a gesture through the renderer's own smoothed scroll signal
+(`sheet().V` is `min(1, |velocity|)`, and the card shader lifts and recedes with it). Desktop
+panels must not bend, so the same signal drives **one rigid body transform for the whole
+track** instead:
 
-| viewport | before: max tilt | before: depth spread | after: max tilt | after: depth spread |
-| --- | --- | --- | --- | --- |
-| 1280x800 | 25.46 deg | 5.127 | 0.00 | 0.000 |
-| 1440x900 | 25.24 deg | 4.981 | 0.00 | 0.000 |
-| 834x1112 | 24.99 deg | 4.982 | 0.00 | 0.000 |
-| 390x844 (phone) | 0.00 | 0.000 | 0.00 | 0.000 |
+```js
+const p     = track.pendingScroll / 1000        // the track's own pending distance, px
+const lean  = -0.078 * response                 // about the viewport centre, X axis
+const shift = (0, 0, -2.2 * response)           // whole ribbon back along Z
+// every card gets `quat = lean`, every title and pill the same quaternion
+// and the same offset; identity when response is 0
+```
 
-Shader state after scrolling, desktop and tablet: every live card mesh has quaternion
-`(0, 0, 0, 1)`, `position.z` unchanged, `u_sheetW = u_sheetD = u_sheetV = u_leanA =
-u_leanW = u_dent = 0`; floor `u_grid = u_reflA = 0` with the floor still visible; veil
-alpha 1. Before/after screenshots at `/tmp/ribbon-{before,after}/1280-fastmid.png` show the
-same two panels: sheared trapezoids with a wedge-shaped gap before, two aligned rectangles
-with an even gap after.
+`response` follows the pending scroll with a short attack (7/s) and release (3.4/s) time
+constant measured in wall-clock time, so it builds with the gesture and settles to exactly
+zero when the scroll eases out. There is one number and one quaternion per frame: the
+renderer's `cardPose` hands every panel the same `pose.quat`, and titles and strip pills are
+attached to the same body immediately after their own sync. Nothing is interpolated,
+sampled or offset per card, so there is no per-panel lag, no momentum and no drift; the
+lean is symmetric with scroll direction, matching the phone's magnitude-based response.
+
+The body also wakes the renderer while it is moving (`core.wake()`), because the renderer
+skips redrawing an unchanged scene and the lean would otherwise stop part-way into its
+settle on a throttled display.
+
+## 4. Panels stay flat, and move as one body - measured
+
+`body2.mjs` samples every frame, keeps only panels that overlap the viewport, projects their
+four corners through the camera, and compares each panel to the first:
+`quatDelta` is the largest angle between any two panels' orientations, `coplanar` the spread
+of their positions along the body's normal, `topSlope` the tilt of a panel's top edge in
+pixels, `trapezoid` the ratio between its top and bottom widths (pure perspective from the
+shared lean), and `sheet`/`dent` the deformation uniforms inside each panel.
+
+Final build, all patterns (slow 88 px, normal 420 px, fast 1400 px, mixed reversals):
+
+| viewport | quatDelta | coplanar | topSlope | trapezoid (fast) | sheet | dent | pitch slow / fast | settled |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1280x800 | 0 deg | 0 | 0 px | 5.95 % | 0 | 0 | 2.65 / 4.47 deg | 0 deg |
+| 1440x900 | 0 deg | 0 | 0 px | 6.12 % | 0 | 0 | 2.69 / 4.47 deg | 0 deg |
+| 834x1112 | 0 deg | 0 | 0 px | 6.31 % | 0 | 0 | 2.67 / 4.47 deg | 0 deg |
+| 768x1024 | 0 deg | 0 | 0 px | 6.18 % | 0 | 0 | 2.67 / 4.47 deg | 0 deg |
+
+Zero `quatDelta` and zero `coplanar` error in **every** sampled frame means the panels are
+always in one plane with one orientation: the ribbon moves as a single rigid body. `sheet`
+and `dent` at 0 in every frame means no panel is deformed, bent or dented - each stays a
+flat rectangle, and the trapezoid is ordinary perspective on that flat rectangle, not a
+shear (a sheared quad would show a non-zero `topSlope`). Titles and strip pills were also
+measured in the body frame: the caption-to-panel offset drifts by at most **7e-14** world
+units and its orientation differs by at most **2e-6 deg** from its panel, i.e. captions are
+welded to their panels through the lean. Floor `u_grid = u_reflA = 0` with the floor still
+visible, veil alpha 1 in every frame.
+
+The per-card deformation that this replaces (phase 1) measured 24.99-25.46 deg of tilt,
+4.98-5.13 world units of depth spread, with 87-93 % of scrolled frames tilted - eight
+independent orientations instead of one body.
 
 ## 5. Phone is untouched
 
@@ -157,8 +198,16 @@ transform value), slot collisions 0 everywhere, phone's slightly larger residue 
 own unchanged sub-pixel rounding. Patterns: 88 px/140 ms (slow), 420 px/90 ms (normal),
 1400 px/45 ms (fast), mixed +-1200-1500 px reversals, and alternating +-1100 px every 40 ms.
 
+Rigidity and response per pattern (`body2.mjs`), desktop and tablet: pitch 2.65-2.69 deg at
+slow speed, 4.47 deg (the cap) at normal, fast and reverse, back to 0 deg once settled,
+with `quatDelta = 0` and `coplanar = 0` in every frame of every pattern. A paired capture at
+a fixed scroll offset - rest, then response held at full, then released - measured 0 deg at
+rest, -4.43 deg with every live panel sharing it exactly, and -0.07 deg after release.
+
 Interaction regression: at 1280, 1440, 768, 834 and 390 the gallery opens a project and
-returns to the gallery, 8 panels present, 0 page errors, before and after.
+returns to the gallery, 8 panels present, 0 page errors, before and after. Opening a project
+removes the home body (its cleanup restores the base orientations and unbinds
+`ribbonResponse`); returning re-installs it and the ribbon answers the scroll again.
 
 Note on the two long gap values that appear in raw gap histograms (e.g. 3111.95 = 5 x 622.39
 at 1280): these are the wrap seam, i.e. two panels of the same frame separated by whole
@@ -173,10 +222,12 @@ mode=pristine-localized`; documented-patch and PII gates pass. Built chunk marke
 
 ## 8. Files changed
 
-* `scripts/gallery-vertical.mjs` - shared-progression controller, flat card/title/pill pose,
-  removal of the per-card field and the `desktopColumnDelta` velocity hook.
-* `scripts/build.mjs`, `vendor/PATCHES.md` - patch notes rewritten to describe the shared
-  track and the flat pose.
+* `scripts/gallery-vertical.mjs` - shared-progression controller; flat card/title/pill pose;
+  removal of the per-card field; the track-level rigid body response (shared quaternion and
+  offset, wall-clock settle, renderer wake) and its binding to the controller's pending
+  scroll.
+* `scripts/build.mjs`, `vendor/PATCHES.md` - patch notes updated for the shared track, the
+  flat pose and the body response.
 * `public/_nuxt/mriNB3Nt.js` - regenerated output.
 * `docs/qa/GALLERY_RIBBON_TRACK.md` - this report.
 
@@ -188,3 +239,13 @@ mode=pristine-localized`; documented-patch and PII gates pass. Built chunk marke
 * The phone's ribbon keeps its original shader bending; only the desktop/tablet path is flat,
   as required. "One continuous track" here means one movement model and constant relative
   spacing, not an identical surface treatment to the phone.
+* The desktop/tablet response is a rigid body motion, so it cannot reproduce the phone's
+  travelling wave along the ribbon: any variation of the transform along the track would
+  deform the lattice. A single lean plus pull-back is the closest non-deforming analogue,
+  and it is what the response is.
+* The scroll signal is the track's pending distance (the same quantity it hands to
+  `setVelocity`), so the response is largest when the eased scroll is furthest behind the
+  gesture. It is symmetric with direction, as the phone's magnitude-based sheet is.
+* Response tuning (lean 4.47 deg, pull 2.2 world units, ~1000 px full-scale pending) was
+  calibrated against screenshots and the geometric metrics in this rig; a real 60 fps
+  display reaches the same peak with a harder flick and settles in ~0.3 s.

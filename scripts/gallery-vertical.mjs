@@ -92,35 +92,88 @@ const verticalController = `ie=({track:S,velocity:_,enabled:b=!0})=>{
 // Scoped to this home component's lifetime. The card shader already supports a
 // flat plane when its ribbon/lean widths and hover dent are zero. Keep the
 // original shader and mesh; do not change shared mobile/project rendering.
-// Titles and strip pills must receive the same flat pose as their card, while
-// the floor continues using its original perspective sheet settings.
+// Titles and strip pills must receive the same pose as their card, while the
+// floor continues using its original perspective sheet settings.
 const flatHomeCards = `
 const originalCardPose=r.cardPose,originalSyncTitles=r.syncTitles,originalSyncPill=r.syncPill;
-const dentValues=new Map();
+const dentValues=new Map(),ribbonBases=new Map();
 const restoreDents=()=>{for(const [uniform,value] of dentValues)uniform.value=value;dentValues.clear()};
-// Desktop/tablet panels are plain, coplanar planes driven only by the shared
-// track progression: the card shader already renders flat when its sheet, lean
-// and dent terms are zero, so each card, title and strip pill keeps identity
-// orientation and the rect the controller measured. No per-panel depth, tilt,
-// drift or follow offset is applied, which is what keeps neighbouring panels
-// welded together at every scroll speed and in both directions.
+const restoreRibbon=()=>{for(const [mesh,base] of ribbonBases)mesh.quaternion.copy(base);ribbonBases.clear()};
+// ONE rigid body transform for the whole track. The mobile sheet answers the
+// scroll through the renderer's own velocity signal; desktop panels have to stay
+// flat, so the same signal moves the track as a single body instead of bending
+// it: one lean about the viewport centre and one pull-back along Z. The body is
+// advanced once per frame and every panel, title and strip pill receives that
+// same transform, so the ribbon keeps its exact pitch, order and orientation
+// relative to itself at every speed - nothing is computed per card.
+const RibbonVec=r.core.camera.position.constructor,RibbonQuat=r.core.camera.quaternion.constructor;
+const ribbonAxis=new RibbonVec(1,0,0),ribbonQuat=new RibbonQuat(),ribbonShift=new RibbonVec();
+// Lean at full response, pull-back in world units, the pending scroll distance
+// that counts as full response, and the attack/release time constants.
+const RIBBON_LEAN=.078,RIBBON_PULL=2.2,RIBBON_NORM=1000,RIBBON_CURVE=.65,RIBBON_ATTACK=7,RIBBON_RELEASE=3.4;
+let ribbonE=0,ribbonPending=0,ribbonReportAt=-1,ribbonStamp=-1,ribbonWas=0;
+// Fed by the track controller once per frame with its pending scroll: the same
+// quantity it hands to setVelocity, i.e. the mobile column's own signal.
+r.ribbonResponse=e=>{ribbonPending=Math.min(1,Math.abs(e)/RIBBON_NORM),ribbonReportAt=r.clock};
+// Advanced in wall-clock time rather than per tick so the lean always settles,
+// even on a display that throttles frames while it is idle. The renderer skips
+// redrawing an unchanged scene, so the body wakes it while the lean is moving.
+const ribbonBody=()=>{
+  if(ribbonStamp!==r.clock){
+    ribbonStamp=r.clock;
+    const now=performance.now(),
+      dt=ribbonWas?Math.min((now-ribbonWas)/1000,.25):1/60;
+    ribbonWas=now;
+    // The controller reports every tick. If the reports stop (idle, route
+    // change) the pending distance is dropped so the response cannot latch on.
+    const pending=r.clock-ribbonReportAt>.5?0:ribbonPending,
+      target=Math.pow(pending,RIBBON_CURVE),
+      k=target>ribbonE?RIBBON_ATTACK:RIBBON_RELEASE;
+    ribbonE+=(target-ribbonE)*(1-Math.exp(-k*dt));
+    if(target<.0002&&ribbonE<.0002)ribbonE=0;
+    ribbonQuat.setFromAxisAngle(ribbonAxis,-RIBBON_LEAN*ribbonE);
+    ribbonShift.set(0,0,-RIBBON_PULL*ribbonE);
+    if(ribbonE>0||pending>0)r.core.wake?.();
+  }
+  return ribbonE;
+};
+// Attach a title or strip pill to the body. Their base orientation is written
+// once by the renderer, not per frame, so it is cached and restored.
+const ribbonMesh=(mesh,active)=>{
+  let base=ribbonBases.get(mesh);
+  if(!base)ribbonBases.set(mesh,base=mesh.quaternion.clone());
+  if(!active){mesh.quaternion.copy(base);return}
+  mesh.position.applyQuaternion(ribbonQuat).add(ribbonShift);
+  mesh.quaternion.copy(base).premultiply(ribbonQuat);
+};
 r.cardPose=function(el){
   const pose=originalCardPose.call(r,el);
   if(!g.small&&pose&&el?._gvTrack){
     pose.sheet=null;
     const dent=r.reg.get(el.dataset.id)?.mesh?.material?.uniforms?.u_dent;
     if(dent){if(!dentValues.has(dent))dentValues.set(dent,dent.value);dent.value=0}
+    // The card keeps its flat, coplanar plane and the rect the track controller
+    // measured; only the body it belongs to moves.
+    if(ribbonBody()>.0005){pose.pos.applyQuaternion(ribbonQuat).add(ribbonShift),pose.quat=ribbonQuat}
   }
   return pose;
 };
 r.syncTitles=function(sheet,dt){
-  if(g.small){restoreDents();return originalSyncTitles.call(r,sheet,dt)}
+  if(g.small){restoreDents();restoreRibbon();return originalSyncTitles.call(r,sheet,dt)}
   // The shared method fades the veil out on desktop. Start from its previous
   // alpha and apply the exact mobile exponential instead, retaining its shader,
   // edge width, draw order and existing hideHome transition.
   const veil=r.veil,previous=veil?.material.uniforms.u_alpha.value;
   const result=originalSyncTitles.call(r,{A:0,W:0,D:0,V:0,T:sheet.T,C:sheet.C},dt);
   if(veil&&!r.veilOut){const alpha=veil.material.uniforms.u_alpha;alpha.value=previous+((r.texts.length?1:0)-previous)*(1-Math.exp(-8*dt))}
+  // Titles ride on the same rigid body as their card, so a caption can never
+  // separate from the panel it belongs to.
+  const active=ribbonBody()>.0005;
+  for(const title of r.texts){
+    const card=title.card,mesh=title.mesh;
+    if(!mesh||!card||!card._gvTrack||card._parked)continue;
+    ribbonMesh(mesh,active);
+  }
   return result;
 };
 r.syncPill=function(pill,...args){
@@ -133,11 +186,12 @@ r.syncPill=function(pill,...args){
     if(inTrack){
       const u=pill.mesh.material.uniforms;
       u.u_sheetW.value=0;u.u_sheetD.value=0;u.u_sheetV.value=0;u.u_leanA.value=0;u.u_leanW.value=0;
+      if(pill.mesh)ribbonMesh(pill.mesh,ribbonBody()>.0005);
     }
   }
   return result;
 };
-P(()=>{restoreDents();r.cardPose=originalCardPose;r.syncTitles=originalSyncTitles;r.syncPill=originalSyncPill});
+P(()=>{restoreDents();restoreRibbon();r.cardPose=originalCardPose;r.syncTitles=originalSyncTitles;r.syncPill=originalSyncPill;r.ribbonResponse=void 0});
 `;
 
 export function patchHomeChunk(input) {
@@ -150,8 +204,11 @@ export function patchHomeChunk(input) {
   out = out.slice(0, start) + verticalController + out.slice(end);
   out = replaceOnce(out, 'c as ne}from"./CSMsEA09.js"', 'c as ne,e as __galleryInput}from"./CSMsEA09.js"', 'home navigation input guard');
   out = replaceOnce(out, 'ne({axis:z(()=>g.small?"y":"x")})', 'ne({axis:z(()=>"y")})', 'home mouse drag axis');
-  // The controller reports its residual velocity to the shared setVelocity,
-  // exactly as the vendor component's own carousel does; no home-only hook.
+  // The controller reports its pending scroll to the shared setVelocity exactly
+  // as the vendor component's own carousel does, and to the home-only ribbon
+  // body that gives the desktop gallery its scroll response. The optional call
+  // disappears with the patch's cleanup, so other routes see the vendor method.
+  out = replaceOnce(out, 'ie({track:p,velocity:e=>r.setVelocity(e),enabled:z(()=>!g.small)})', 'ie({track:p,velocity:e=>{r.setVelocity(e),r.ribbonResponse?.(e)},enabled:z(()=>!g.small)})', 'home track velocity hook');
   // Intro bars can be reattached to offscreen cards before their bar clip is
   // cleared. Clear that stale intro clip once the desktop home cards register.
   out = replaceOnce(out, 'r.showHome(v.value,i.value),r.preloadAll(i.value)', 'r.showHome(v.value,i.value).then(()=>{if(!g.small)for(const card of r.cards){const clip=card.mesh.material.uniforms.u_clipOn;if(clip)clip.value=0}}),r.preloadAll(i.value)', 'home intro clip cleanup');
