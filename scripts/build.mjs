@@ -198,6 +198,16 @@ for (const f of fs.readdirSync(path.join(root, 'vendor/original'))) {
     `The home patch neutralizes the card ribbon, lean and hover dent uniforms at\n` +
     `650px and above; title and strip-pill poses follow the flat cards. The original\n` +
     `shader, geometry, mobile path, project routes and floor shader are unchanged.\n\n` +
+    `## Desktop/tablet per-frame scroll cost\n` +
+    `The home patch tags the panels its own controller owns at measure time, so the\n` +
+    `per-frame hooks test track membership with a property read instead of one\n` +
+    `\`closest()\` walk per card, title and pill (measured: 43.9 -> 20.0 ancestor walks\n` +
+    `per render tick at >=650px, mobile unchanged). The card field is memoised per\n` +
+    `panel per frame and derives its half-height directly from the camera instead of\n` +
+    `allocating a sheet; quaternions are reused scratch objects; the floor anchor\n` +
+    `reuses the rect the controller already measured instead of forcing a layout read;\n` +
+    `and a settled panel no longer rewrites an identical translate3d every frame.\n` +
+    `Mobile geometry, controller, shaders and renderer are untouched.\n\n` +
     `## Desktop/tablet mobile-reference edge and scroll response\n` +
     `The home patch reuses the mobile WebGL viewport veil. It samples the mobile\n` +
     `scroll-bulge field and its local tangent at each card centre, moving and tilting\n` +

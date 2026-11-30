@@ -28,6 +28,17 @@ The home patch neutralizes the card ribbon, lean and hover dent uniforms at
 650px and above; title and strip-pill poses follow the flat cards. The original
 shader, geometry, mobile path, project routes and floor shader are unchanged.
 
+## Desktop/tablet per-frame scroll cost
+The home patch tags the panels its own controller owns at measure time, so the
+per-frame hooks test track membership with a property read instead of one
+`closest()` walk per card, title and pill (measured: 43.9 -> 20.0 ancestor walks
+per render tick at >=650px, mobile unchanged). The card field is memoised per
+panel per frame and derives its half-height directly from the camera instead of
+allocating a sheet; quaternions are reused scratch objects; the floor anchor
+reuses the rect the controller already measured instead of forcing a layout read;
+and a settled panel no longer rewrites an identical translate3d every frame.
+Mobile geometry, controller, shaders and renderer are untouched.
+
 ## Desktop/tablet mobile-reference edge and scroll response
 The home patch reuses the mobile WebGL viewport veil. It samples the mobile
 scroll-bulge field and its local tangent at each card centre, moving and tilting
