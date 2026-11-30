@@ -1,251 +1,370 @@
-# Desktop/tablet gallery: one continuous ribbon track
+# Desktop/tablet gallery: the mobile scrolling system, reused
 
-Phase 2 of the gallery scrolling work. Phone layout is the reference and is unchanged;
-everything below is scoped to `min-width: 650px`, where the home gallery renders as a
-vertical ribbon instead of the original horizontal carousel.
+Phase 4. The phone layout is the reference and is byte-for-byte unchanged. Everything
+below is scoped to `min-width: 650px`, where the home gallery is a vertical column instead
+of the original horizontal carousel.
 
-## 1. What the mobile column actually does
+This phase reverses the approach of phases 2 and 3. Those built a desktop-only controller
+and a desktop-only scroll response; this one **runs the mobile column controller itself**
+on the desktop track and derives the panel surface from the value the renderer already
+computes for the phone.
 
-The phone gallery is driven by the controller `at` in `public/_nuxt/CSMsEA09.js`
-(exported as `b`). It is a **track-level** model with no per-panel state:
+---
 
-1. On measure it clears every panel's transform and reads the panels' natural layout rects,
-   storing `start = top - innerHeight` and `end = bottom` per panel.
-2. It computes **one period**
+## 1. The complete mobile scrolling system
+
+### 1.1 Input
+
+All gesture input is normalised by one shared plugin (`DZyj3ghP.js`, the `$scroll`
+provider). It owns the pointer/wheel/touch listeners and re-emits every gesture as a `vs`
+event carrying a single pixel delta:
+
+| source | delta handed to the gallery |
+| --- | --- |
+| wheel | `deltaY x 1.25` (`deltaMode 1` x16, `deltaMode 2` x viewport height) |
+| wheel, bursts | a burst is a delta of at least 40 px arriving 30 ms or more after the previous one, with no other burst in the previous 500 ms. Bursts go into a second lane at `x 2` that leaks out with a `1 - (1 - 0.22)^dt` decay over the following frames |
+| touch drag | `clientY` delta `x 3.25`, emitted live |
+| touch release | the last delta `x 35`, if the last move was under 100 ms old (flick) |
+| keys | 100 px per arrow, 90 % of the viewport per page/space |
+| pointer drag (`lt`) | pressed-and-moved past the threshold: `x 1.5` per move, released delta re-emitted if the last move was under 100 ms old (12 ms / 100 ms windows) |
+
+The gallery controllers never read the DOM events themselves; they only consume
+`vs`. Both the desktop and the mobile instance consume the same stream, so the input
+mapping is identical by construction.
+
+### 1.2 The column controller
+
+`at` in `CSMsEA09.js` (exported as `b`) is the whole of the gallery motion. It is a
+**track-level** model with no per-panel state:
+
+1. **Measure** (`measure`): clear every panel transform, read the panels' natural rects and
+   store `start = top - outer.height`, `end = bottom`, `base`. Then
 
    ```
-   period = track.scrollHeight + rowGap        // (+ lead offset when a lead panel exists)
+   period = track.scrollHeight + rowGap          // (+ lead offset when a lead panel exists)
+   extent = max(end) + paddingBottom - outer.height
    ```
 
-   which is the distance after which the column repeats.
-3. Per frame it advances **one** eased scroll value `n.c`, and each panel is placed with
+2. **Accumulate** (`vs` handler): `target += deltaY` (clamped only in `finite` mode), and
+   ignore the delta while a navigation is in flight.
+
+3. **Ease** (`tick` handler): exactly one value for the whole column
 
    ```
-   y = wrap(-(period - end), end, n.c)         // gsap.utils.wrap -> vP
+   eased = round(ease(eased, target, 0.1 * min(ratio, 2)) * 100) / 100
+   velocity(target - eased)                       // -> folio.setScroll on this route
+   progress(eased / period)                       // not used by the home route
+   ```
+
+   `ratio` is the frame's elapsed time in 60 Hz units. The easing, the 0.1 factor, the
+   frame-ratio scaling and the 2-decimal rounding are the entire momentum model: there is
+   no spring, no inertia tail and no snapping.
+
+4. **Place** (`place`): for each panel
+
+   ```
+   y = wrap(-(period - end), end, eased)          // gsap.utils.wrap -> gsap
    translate3d(0, -y, 0)
+   _vrect = base shifted by -y                     // what the WebGL mirror reads
    ```
 
-   The window `[-(period - end), end)` has length exactly `period`, and it is derived from
-   the panel's *own* `end`. So every panel receives the same scroll value reduced into its
-   own window: **all panels are displaced by the same amount**, and a panel that crosses its
-   window edge jumps by exactly one whole period, which is invisible because the ladder is
-   periodic with `period`. Relative spacing is therefore constant by construction — there is
-   nothing to animate, lag, ease or settle per panel.
+   The window `[-(period - end), end)` has length exactly `period` and is derived from each
+   panel's own `end`, so every panel receives the *same* `eased` value reduced into its own
+   window: all panels are displaced by the same amount, and a panel crossing its window edge
+   jumps exactly one period, which is invisible. Parking (the skipped-transform
+   optimisation) uses a margin of `0.25 x outer.height`; parked panels keep their last
+   transform, which is still a whole number of periods away from the live value.
 
-Measured periodicity (8 panels everywhere, `period == 8 x pitch`):
+5. **Centre** (`center(i)`): `target = eased = panel[i].base.top - outer.top + (base.height - outer.height) / 2`.
 
-| viewport | panel h | row gap | pitch | period |
-| --- | --- | --- | --- | --- |
-| 1280x800 | 584.0 | 38.4 | 622.4 | 4979.2 |
-| 1440x900 | 669.0 | 38.4 | 707.4 | 5659.2 |
-| 834x1112 | 849.2 | 38.4 | 887.6 | 7100.8 |
-| 768x1024 | 774.4 | 38.4 | 812.8 | 6502.4 |
-| 390x844 | 743.6 | 6.4 | 750.0 | 6000.0 |
+### 1.3 What the renderer does with the eased value
 
-## 2. Why desktop/tablet behaved differently
-
-Two things differed, and only one of them was the cause.
-
-**Not the cause: the wrap arithmetic.** The desktop controller `ie` (the phase-1
-replacement in `mriNB3Nt.js`) already reduced one shared eased value per panel,
-`wrap(-(period - end), end, eased)`, i.e. the same residue rule as the phone. Measured
-before the phase-2 change, the desktop lattice was already rigid: every live gap was an
-exact integer multiple of the pitch, deviation <= 0.056 px, zero slot collisions, in all
-scroll patterns (see §6 and `lattice-before` numbers in §6 notes).
-
-**The cause: a per-card copy of the mobile shader bend.** Phase 1 emulated the phone's
-continuous ribbon bending as *per-mesh* transforms:
+The column reports its remaining distance once per frame:
 
 ```
-v          = tanh(columnDelta / 500)
-amplitude  = v*|v| * 0.22 * halfHeight * 1.3
-depth      = amplitude * (1 - t*t)          t = cardCentreY / halfHeight
-angle      = atan(-2 * amplitude * t / halfHeight)
+velocity(target - eased)  ->  folio.setScroll(remaining)
 ```
 
-applied to each card as `pos.z += depth` and a quaternion about the camera X axis, plus
-`followCard()` offsets/orientations for every title and strip pill, plus a zeroed hover
-`u_dent`.
+`setScroll` turns that number into the only surface quantity the home gallery has:
 
-That field is continuous in **screen space** on the phone, where the shader bends one
-surface. Applied per card it is sampled at **eight discrete centres** and each card is then
-kept perfectly flat. Neighbouring cards therefore received different depths and different
-tangent tilts, and the surface stopped being continuous at every card boundary: the ribbon
-sheared, fanned open, and its gaps changed with scroll velocity. Measured over settled
-scroll runs: **max tilt 24.99-25.46 deg, depth spread 4.98-5.13 world units, 87-93 % of
-scrolled frames tilted** (phone: 0 / 0). That is what "cards moving on their own"
-described — eight small animations, not one track.
+```
+H     = frustum half height at z = 0            (this camera: 20.71 world units)
+tanh  = tanh(remaining / 500)
+bulge = 0.22 * H * tanh * |tanh|                 // signed: the bow follows the direction
+bulgeH= H
+```
 
-## 3. Model implemented
+Per frame the card sync calls
 
-`scripts/gallery-vertical.mjs` now emits, for desktop/tablet only:
+```
+applyPose(mesh, pose)                            // position, quaternion, scale, sheet uniforms
+applyBulge(uniforms, small ? 1.3 : 0)            // u_bulgeA = bulge * that, u_bulgeH = H
+```
 
-* **one progression for the whole track**
+and the card vertex shader displaces every vertex by
 
-  ```js
-  const p = ((e % u) + u) % u;              // eased scroll reduced to the period once
-  for (const n of panels) {
-    const s = p + u * Math.floor((n.end - p) / u);   // whole periods back to this panel
-    n.el.style.transform = `translate3d(0px, ${-s}px, 0px)`;
-  }
-  ```
+```
+z += u_bulgeA * (1 - clamp(y / u_bulgeH, -1, 1)^2)
+```
 
-  `u = last.end + rowGap - first.base.top`, i.e. exactly the phone's
-  `scrollHeight + rowGap`, and the placement rule is the same residue rule as the phone's
-  `wrap` window. No panel owns scroll state any more.
+Measured on the phone, in the running page: `u_bulgeA == 1.3 * bulge` and `u_bulgeH == 20.71`
+at every frame; the bow peaks at `0.22 x 20.71 x 1.3 = 5.92` world units when `remaining`
+reaches about 1 500 px, and returns to exactly 0 as the column settles. Captions receive the
+same amplitude in their own vertex shader. `publishClips` records `bow = u_bulgeA / camera.z`
+for the clip box.
 
-* **flat pose**: `cardPose` nulls the sheet and zeroes `u_dent`, so every panel is a flat,
-  coplanar plane drawn from the rect the controller measured. The per-card field symbols
-  (`cardField`, `followCard`, `attachmentRotations`, `tiltQuat`, `poseQuat`,
-  `sheetHalfHeight`, `desktopColumnDelta`) are absent from the built chunk (verified by
-  grep: 0 occurrences).
+**The static sheet terms do not exist for home cards.** Measured on the phone: `u_sheetD`,
+`u_sheetW`, `u_sheetV`, `u_leanA`, `u_leanW` are all 0 on the home gallery at 390x844 and at
+1280x800, because `cardPose` returns no sheet for these panels and `applyPose` zeroes the
+terms. The depth S, its bank, the rear lift, the diagonal shear and the door lean belong to
+the project-page surfaces (`data-gl="sheet"`) and to the vendor's own desktop carousel, not to
+this gallery. On the phone the column also never calls `setVelocity`, so the sheet's
+velocity terms stay 0 as well.
 
-The shader, geometry, corner masks, textures, dimensions, spacing, typography, floor,
-background and open/close transitions are untouched. Scroll input, easing and inertia remain
-the shared plugin's: normal wheel/trackpad scroll, no snapping and no custom momentum.
+So the mobile ribbon, as it actually renders, is:
 
-## 3b. Scroll-linked response, at track level
+* flat, straight, axis-aligned panels;
+* all placed by one shared eased scroll value, wrapped by exact periods;
+* plus one velocity-driven depth parabola across the viewport, which is the only thing that
+  makes the column feel like a surface rather than a list.
 
-The phone's sheet answers a gesture through the renderer's own smoothed scroll signal
-(`sheet().V` is `min(1, |velocity|)`, and the card shader lifts and recedes with it). Desktop
-panels must not bend, so the same signal drives **one rigid body transform for the whole
-track** instead:
+---
+
+## 2. Which calculations produce the distinctive behaviour
+
+| behaviour | calculation | where |
+| --- | --- | --- |
+| the ribbon stays one piece, never gaps or re-orders | one `eased` value, `wrap` window derived from each panel's own `end`, period = `scrollHeight + rowGap` | `at` (CSMsEA09.js) |
+| heavy, weighty start, long glide, exact stop | `ease(x, y, 0.1 * min(ratio, 2))`, rounded to 0.01 px | `at` |
+| panels keep moving while the gesture continues but stop the instant input stops | no inertia of its own; the only tail is the wheel plugin's burst lane | `hz` + `at` |
+| the column bows toward you when you scroll down, away when you scroll up | `bulge = 0.22 * H * tanh(residual/500) * abs(tanh)`, signed by direction | `setScroll` |
+| the bow peaks at the viewport centre and vanishes at its edges | `1 - clamp(y/H, -1, 1)^2` | card vertex shader |
+| bow amplitude saturates | `tanh` | `setScroll` |
+| panels keep their size, spacing and cover fit | nothing in the pipeline touches x, scale or the DOM box | — |
+
+---
+
+## 3. Why the earlier desktop/tablet versions differed
+
+**Phase 2** re-implemented the wrap in the patch:
+
+```
+p = ((e % u) + u) % u
+s = p + u * Math.floor((n.end - p) / u)
+```
+
+That is arithmetically equivalent for the position, but it is a *different controller*: its own
+parking margin, its own `_vrect` bookkeeping, no `_parked` skip-then-keep-transform rule, no
+`velocity` callback at all, and a period computed from the first and last panel instead of
+`scrollHeight + rowGap`. It reproduced the ladder but not the system, and it fed the renderer
+nothing, so the desktop had no response of any kind.
+
+**Phase 3** kept that controller and added a hand-made rigid body on top: `RIBBON_LEAN = .078`
+radians, `RIBBON_PULL = 2.2` world units, `RIBBON_NORM = 1000`, a `0.65` curve, 7/3.4
+attack/release time constants, advanced in wall-clock time. Every one of those numbers was
+chosen by hand; none of them exists in the original site. That is exactly what was rejected.
+
+Both phases were "a desktop version of something like mobile" instead of "the mobile system".
+
+---
+
+## 4. What is reused now
+
+`scripts/gallery-vertical.mjs` patches one statement in the home chunk:
 
 ```js
-const p     = track.pendingScroll / 1000        // the track's own pending distance, px
-const lean  = -0.078 * response                 // about the viewport centre, X axis
-const shift = (0, 0, -2.2 * response)           // whole ribbon back along Z
-// every card gets `quat = lean`, every title and pill the same quaternion
-// and the same offset; identity when response is 0
+// original
+const{measure:C,center:j}=ie({track:p,velocity:e=>r.setVelocity(e),enabled:z(()=>!g.small)}),
+      {measure:A,center:E}=se({inner:p,outer:v,velocity:e=>r.setScroll(e),enabled:z(()=>g.small)});
+// patched
+const{measure:C,center:j}=se({inner:p,outer:v,velocity:e=>r.setScroll(e),enabled:z(()=>!g.small)}),
+      {measure:A,center:E}=se({inner:p,outer:v,velocity:e=>r.setScroll(e),enabled:z(()=>g.small)});
 ```
 
-`response` follows the pending scroll with a short attack (7/s) and release (3.4/s) time
-constant measured in wall-clock time, so it builds with the gesture and settles to exactly
-zero when the scroll eases out. There is one number and one quaternion per frame: the
-renderer's `cardPose` hands every panel the same `pose.quat`, and titles and strip pills are
-attached to the same body immediately after their own sync. Nothing is interpolated,
-sampled or offset per card, so there is no per-panel lag, no momentum and no drift; the
-lean is symmetric with scroll direction, matching the phone's magnitude-based response.
+* `se` is the mobile controller `at`, unmodified, from the same module; the mobile instance
+  below is untouched, so the phone runs the same code it always ran.
+* The desktop instance gets the same `inner` (the track), the same `outer` (the page frame),
+  the same `setScroll` velocity callback and therefore the same `bulge` numbers.
+* The easing, wrapping, parking, period, `_vrect` contract and pointer-delta handling are
+  the phone's, unchanged.
+* `ie` (the vendor carousel controller) stays in the chunk but is no longer instantiated on
+  this route; the drag plugin is switched to the vertical axis at every width.
+* Layout, panel sizes, gaps and the vertical column CSS are the Siena-reference geometry
+  from phase 2 and are unchanged in this phase.
 
-The body also wakes the renderer while it is moving (`core.wake()`), because the renderer
-skips redrawing an unchanged scene and the lean would otherwise stop part-way into its
-settle on a throttled display.
+The patch no longer adds a controller, a constant, a response, or an animation of its own.
 
-## 4. Panels stay flat, and move as one body - measured
+---
 
-`body2.mjs` samples every frame, keeps only panels that overlap the viewport, projects their
-four corners through the camera, and compares each panel to the first:
-`quatDelta` is the largest angle between any two panels' orientations, `coplanar` the spread
-of their positions along the body's normal, `topSlope` the tilt of a panel's top edge in
-pixels, `trapezoid` the ratio between its top and bottom widths (pure perspective from the
-shared lean), and `sheet`/`dent` the deformation uniforms inside each panel.
+## 5. What is unavoidably different: a flat panel cannot bow
 
-Final build, all patterns (slow 88 px, normal 420 px, fast 1400 px, mixed reversals):
+The phone's only scroll-linked surface term is a parabola across the viewport (§1.3). It is a
+**per-vertex** displacement: the panel's middle moves further than its edges. A flat panel
+cannot do that without ceasing to be flat.
 
-| viewport | quatDelta | coplanar | topSlope | trapezoid (fast) | sheet | dent | pitch slow / fast | settled |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1280x800 | 0 deg | 0 | 0 px | 5.95 % | 0 | 0 | 2.65 / 4.47 deg | 0 deg |
-| 1440x900 | 0 deg | 0 | 0 px | 6.12 % | 0 | 0 | 2.69 / 4.47 deg | 0 deg |
-| 834x1112 | 0 deg | 0 | 0 px | 6.31 % | 0 | 0 | 2.67 / 4.47 deg | 0 deg |
-| 768x1024 | 0 deg | 0 | 0 px | 6.18 % | 0 | 0 | 2.67 / 4.47 deg | 0 deg |
+What the patch does instead is sample the same function once per panel: each panel takes the
+plane through the mobile surface at **its own top and bottom edges**:
 
-Zero `quatDelta` and zero `coplanar` error in **every** sampled frame means the panels are
-always in one plane with one orientation: the ribbon moves as a single rigid body. `sheet`
-and `dent` at 0 in every frame means no panel is deformed, bent or dented - each stays a
-flat rectangle, and the trapezoid is ordinary perspective on that flat rectangle, not a
-shear (a sheared quad would show a non-zero `topSlope`). Titles and strip pills were also
-measured in the body frame: the caption-to-panel offset drifts by at most **7e-14** world
-units and its orientation differs by at most **2e-6 deg** from its panel, i.e. captions are
-welded to their panels through the lean. Floor `u_grid = u_reflA = 0` with the floor still
-visible, veil alpha 1 in every frame.
+```
+y0, y1 = panel centre -/+ half its height              (world space)
+z0 = A * (1 - clamp(y0/H)^2)                            A = renderer's bulge * 1.3
+z1 = A * (1 - clamp(y1/H)^2)                            H = renderer's bulgeH
+pitch = atan((z1 - z0) / (y1 - y0))
+panel.z += (z0 + z1) / 2
+```
 
-The per-card deformation that this replaces (phase 1) measured 24.99-25.46 deg of tilt,
-4.98-5.13 world units of depth spread, with 87-93 % of scrolled frames tilted - eight
-independent orientations instead of one body.
+Consequences, measured (see §7):
 
-## 5. Phone is untouched
+* **At the panel's edges the plane is the mobile surface exactly** — the two numbers that
+  define it are the mobile surface's own values there. Nothing is calibrated; the only input
+  is `r.bulge`, `r.bulgeH` and the panel's own rect.
+* **Between the edges it differs by the curvature of one panel height.** Measured at the
+  observed peaks: 0.55 u in a slow gesture, 2.4 u in a normal one, and 3.2 u at the saturated
+  bow a very fast gesture produces — always at most about 55 % of the bow's amplitude, and
+  always *depth inside a single panel*. It changes neither the silhouette, the edges, the width,
+  the height nor the spacing, only how much perspective scaling the panel has across its own
+  face. It is zero for a panel whose edges are outside the frustum, which is most of the time
+  for the panels entering and leaving the screen.
+* **Panels therefore do not stay mutually coplanar while the column is moving.** Each one is
+  flat, but its pitch is the surface's slope at its own position: 1.8-1.9° in a slow gesture,
+  about 8° in a normal one and about 11° at the saturated peak of a very fast one, returning to
+  exactly 0 as the column settles. This is the mobile surface sampled per panel — the smallest
+  change that keeps the panels flat. It is not a per-card animation: there is no per-card
+  state, no per-card timing, and two panels at the same height always get the same plane.
 
-* `public/_nuxt/CSMsEA09.js` (the phone column controller) is **byte-identical** to
-  `vendor/original/CSMsEA09.js`; the build never patches it.
-* The shared runtime `DZyj3ghP.js` differs from pristine only by the pre-existing
-  `graphql.datocdn.com` -> `/api/graphql` localization string; nothing in this change
-  touches it.
-* Every new branch is gated by `!resize.small` (controller `enabled: () => !g.small`,
-  `cardPose`, `syncTitles`, `syncPill`), and the camera/ground patch restores the original
-  values when `small` is true (phone keeps `u_grid = 0.08` and no floor).
-* Measured on the phone in both builds: tilt 0, depth 0, pitch 750.0, identical pose
-  columns, zero collisions.
+**The alternative, stated plainly.** If panels must also stay mutually coplanar at all times,
+the bow has to be dropped entirely (the controller, rhythm and everything in §1.2 stay as they
+are; only the three lines above are removed and every panel keeps `z = 0`, pitch `0`). That is
+the flat-gallery look of phase 2 with the phone's real motion. It is a one-line switch, and it
+is the only faithful option that removes the surface instead of replacing it.
 
-## 6. Verification matrix
+**The alternative that is *not* taken.** Bending the panels in the shader (the phone's own
+solution) would reproduce the surface exactly, but it is a per-vertex deformation: it breaks
+the flat-panel requirement and warps the Siena geometry, so it is out of scope by definition.
 
-`lattice.mjs`: samples every animation frame while a scroll pattern runs, collects the live
-(non-parked) panels' controller rects, and checks that they all sit on one lattice:
-`residue = top mod pitch` must agree across panels, every gap must be an integer multiple of
-the pitch, and no two panels may share a slot.
+---
 
-After (all patterns, 33-36 frames each, 100 % of frames had >= 2 live panels):
+## 6. Implementation
 
-| viewport | slow | normal | fast | reverse | rapid direction change |
-| --- | --- | --- | --- | --- | --- |
-| 1280x800 | res <= 0.056 px | <= 0.066 | <= 0.066 | <= 0.066 | <= 0.056 |
-| 1440x900 | <= 0.056 | <= 0.066 | <= 0.066 | <= 0.066 | <= 0.056 |
-| 834x1112 | <= 0.056 | <= 0.056 | <= 0.066 | <= 0.056 | <= 0.056 |
-| 768x1024 | <= 0.056 | <= 0.066 | <= 0.066 | <= 0.066 | <= 0.056 |
-| 390x844 (phone) | <= 0.541 | <= 0.541 | <= 0.541 | <= 0.541 | <= 0.541 |
+`scripts/gallery-vertical.mjs`:
 
-Adjacent gap error <= 0.009 px on desktop/tablet (sub-pixel rounding of the 2-decimal
-transform value), slot collisions 0 everywhere, phone's slightly larger residue spread is its
-own unchanged sub-pixel rounding. Patterns: 88 px/140 ms (slow), 420 px/90 ms (normal),
-1400 px/45 ms (fast), mixed +-1200-1500 px reversals, and alternating +-1100 px every 40 ms.
+* `patchHomeChunk` swaps the desktop controller instance for the mobile one (§4) and keeps the
+  vertical drag axis.
+* `flatHomeCards` (installed for the life of the home component) replaces three folio methods:
+  * `cardPose` — drops the sheet term (already 0 for home cards on the phone), holds the hover
+    dent at 0, and applies the sampled surface of §5 using `r.bulge` / `r.bulgeH`;
+  * `syncTitles` — keeps the mobile veil exponential and welds each caption to its panel's
+    plane, so a caption can never separate from the panel it belongs to;
+  * `syncPill` — zeroes the sheet terms on the home strip pills and welds them the same way.
+  All three are restored on unmount; the mobile branch calls the originals.
+* The rest of the patch is unchanged from earlier phases: floor anchor, intro-clip cleanup,
+  veiling, the Siena geometry CSS and the SSR markup.
 
-Rigidity and response per pattern (`body2.mjs`), desktop and tablet: pitch 2.65-2.69 deg at
-slow speed, 4.47 deg (the cap) at normal, fast and reverse, back to 0 deg once settled,
-with `quatDelta = 0` and `coplanar = 0` in every frame of every pattern. A paired capture at
-a fixed scroll offset - rest, then response held at full, then released - measured 0 deg at
-rest, -4.43 deg with every live panel sharing it exactly, and -0.07 deg after release.
+`scripts/build.mjs` regenerates `public/` and the patch notes.
 
-Interaction regression: at 1280, 1440, 768, 834 and 390 the gallery opens a project and
-returns to the gallery, 8 panels present, 0 page errors, before and after. Opening a project
-removes the home body (its cleanup restores the base orientations and unbinds
-`ribbonResponse`); returning re-installs it and the ribbon answers the scroll again.
+---
 
-Note on the two long gap values that appear in raw gap histograms (e.g. 3111.95 = 5 x 622.39
-at 1280): these are the wrap seam, i.e. two panels of the same frame separated by whole
-periods. The phone produces the same values. They are exact multiples of the pitch, so the
-ladder is rigid; they are not missing or drifting panels.
+## 7. Verification
 
-## 7. Build
+All numbers below are measured in the running production build (headless Chromium at device
+scale 1, 127.0.0.1:3000) by observing the folio, the meshes and the DOM. Nothing is injected
+into the page except a reference to the folio on `window`; two of the measurements additionally
+wrap `cardPose` from the outside to read a pose as it is produced, and restore it afterwards.
 
-`npm run build` -> `11 HTML routes, 11 payloads, bundle patched (1 string),
-mode=pristine-localized`; documented-patch and PII gates pass. Built chunk markers:
-`_gvTrack` x2, `Math.floor((n.end-p)/u)` x1.
+### 7.1 Movement over time, phone vs tablet vs desktop
 
-## 8. Files changed
+The same frame-locked programme is delivered to each viewport: one wheel event of 30 px
+per frame (so the input plugin's burst lane never fires and the column receives exactly
+37.5 px per event), then no input at all while it settles. `slow` = 1 event per frame,
+`normal` = 3, `fast` = 9, `reverse` = 6 up for 18 frames then 6 down for 18 frames.
 
-* `scripts/gallery-vertical.mjs` - shared-progression controller; flat card/title/pill pose;
-  removal of the per-card field; the track-level rigid body response (shared quaternion and
-  offset, wall-clock settle, renderer wake) and its binding to the controller's pending
-  scroll.
-* `scripts/build.mjs`, `vendor/PATCHES.md` - patch notes updated for the shared track, the
-  flat pose and the body response.
-* `public/_nuxt/mriNB3Nt.js` - regenerated output.
-* `docs/qa/GALLERY_RIBBON_TRACK.md` - this report.
+| viewport | gesture | distance travelled | frames to settle | peak response |
+| --- | --- | --- | --- | --- |
+| 390x844 (phone, reference) | slow / normal / fast / reverse | 900 / 2 700 / 8 100 / 8 100 px | 45 / 36 / 41 / 43 | 0.38 / 2.32 / 4.47 / 4.08 |
+| 834x1112 (tablet) | slow / normal / fast / reverse | 900 / 2 700 / 8 100 / 8 100 px | 45 / 36 / 41 / 43 | 0.12 / 0.97 / 3.72 / 2.64 |
+| 1280x800 (desktop) | slow / normal / fast / reverse | 900 / 2 700 / 8 100 / 8 100 px | 45 / 36 / 41 / 43 | 0.12 / 0.97 / 3.72 / 2.64 |
 
-## 9. Limits
+Distance and settle time are identical on all three viewports: the position pipeline is the
+same code. Tablet and desktop are also identical to each other to the last digit. The peak
+*response* is lower there than on the phone only because the rig renders the 390x844 page at
+a different frame rate: the column eases `0.1 x ratio` of its remaining distance per frame,
+so a session with slower frames spends the same gesture over fewer, larger steps and never
+builds the same remaining distance. The response is a function of that remaining distance,
+which is why the settle sweep below is the meaningful comparison:
 
-* Headless rendering uses SwiftShader, so absolute frame rates from this rig are not evidence
-  of smoothness; the numbers above are geometric invariants (pose and lattice), which are
-  frame-rate independent.
-* The phone's ribbon keeps its original shader bending; only the desktop/tablet path is flat,
-  as required. "One continuous track" here means one movement model and constant relative
-  spacing, not an identical surface treatment to the phone.
-* The desktop/tablet response is a rigid body motion, so it cannot reproduce the phone's
-  travelling wave along the ribbon: any variation of the transform along the track would
-  deform the lattice. A single lean plus pull-back is the closest non-deforming analogue,
-  and it is what the response is.
-* The scroll signal is the track's pending distance (the same quantity it hands to
-  `setVelocity`), so the response is largest when the eased scroll is furthest behind the
-  gesture. It is symmetric with direction, as the phone's magnitude-based sheet is.
-* Response tuning (lean 4.47 deg, pull 2.2 world units, ~1000 px full-scale pending) was
-  calibrated against screenshots and the geometric metrics in this rig; a real 60 fps
-  display reaches the same peak with a harder flick and settles in ~0.3 s.
+| gesture, one 1 500 px flick then no input | phone | tablet | desktop |
+| --- | --- | --- | --- |
+| response at the first sampled frame | 4.41 | 3.45 | 3.45 |
+| implied remaining distance, sampled every 4 frames | 1 200 -> 492 -> 201 -> 82 -> 34 -> 14 -> 6 -> 2 px | 667 -> 273 -> 112 -> 46 -> 19 -> 8 -> 3 px | 667 -> 273 -> 112 -> 46 -> 19 -> 8 -> 3 px |
+| decay per 4 frames | 0.410 | 0.410 | 0.410 |
+| deviation from `0.22 * H * tanh^2(r / 500)` | 0.0007 u | same curve (checked through the chord, §7.2) | same curve (checked through the chord, §7.2) |
+
+On the phone, where the remaining distance can be measured independently, every sample of the
+settle lies on `0.22 * H * tanh^2(r / 500)` to within 0.0007 world units. Tablet and desktop
+decay with exactly the same per-frame factor, and the surface those values drive is the chord
+of that same curve — verified to 5e-5 in §7.2. Nothing about the timing, the easing or the
+response was re-derived, and the eased position is reconstructed from the panels' own
+`translate3d` values (exact, modulo one period).
+
+
+### 7.2 The surface
+
+Measured inside the pose call, so the numbers belong to the same frame as the transform:
+
+| viewport | panel height | frustum half height | pose vs chord of the surface | plane slope vs chord slope | peak bow (mobile amplitude) | chord vs bow at mid-panel | peak panel pitch | peak panel z | `u_bulgeA` the phone's shader receives |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 390x844 (reference) | 36.49 u (743.6 px) | 20.71 u | — (no plane; the phone bends) | — | 5.92 u | — | 0.00 deg | 0.00 u | 5.923 |
+| 834x1112 | 31.63 u (849.2 px) | 20.71 u | 4.1e-5 u | 2.6e-6 | 5.92 u | 3.45 u (58 %) | 10.35 deg | 2.89 u | 0 (gated off) |
+| 1280x800 | 30.24 u (584.0 px) | 20.71 u | 4.7e-5 u | 3.1e-6 | 5.92 u | 3.15 u (53 %) | 11.08 deg | 2.96 u | 0 (gated off) |
+| 1440x900 | 30.79 u (669.0 px) | 20.71 u | 4.4e-5 u | 2.8e-6 | 5.92 u | 3.27 u (55 %) | 10.88 deg | 2.96 u | 0 (gated off) |
+| 768x1024 | 31.33 u (774.4 px) | 20.71 u | 4.1e-5 u | 2.2e-6 | 5.92 u | 3.39 u (57 %) | 10.67 deg | 2.95 u | 0 (gated off) |
+
+The applied plane is the chord of the phone's surface to 5e-5 world units, i.e. to the last
+digit of single precision. The peak bow in the table is the phone's own saturated amplitude:
+the renderer's `bulge` reaches it only at a very fast gesture, and the phone's shader receives
+the same 5.92 at that moment.
+
+Per gesture on a 1280x800 desktop under the deterministic programme of §7.1 (peak of each
+gesture):
+
+| gesture | peak bow | chord vs bow at mid-panel | peak panel pitch | longest row gap seen |
+| --- | --- | --- | --- | --- |
+| slow (1 event/frame) | 0.16 u | 0.09 u | 0.28 deg | 39.2 px (static 38.4) |
+| normal (3/frame) | 1.25 u | 0.67 u | 2.36 deg | 43.0 px |
+| fast (9/frame) | 4.84 u | 2.58 u | 9.06 deg | 57.9 px |
+| reverse | 3.43 u | 1.83 u | 6.47 deg | 51.6 px |
+
+The gap column is the projected distance between a panel's bottom edge and the next panel's top
+edge; the static gap is the CSS row gap, and it is restored exactly when the column settles.
+
+Invariants measured across every frame of every run, at all five viewports:
+
+| property | measured |
+| --- | --- |
+| rotation about Y or Z (twist, yaw, roll) | exactly 0 |
+| world-space twist across a panel (top vs bottom edge z) | exactly 0 |
+| projected top-edge slope | 0.000 px |
+| panel shape change (perspective trapezoid from the pitch) | 0 % at rest, 0.35 % slow, 3.1 % normal, 12.3 % fast |
+| caption weld: z error / orientation error | <= 5.1e-2 u / 0.00 deg |
+| row gap: overlap between neighbouring panels | none in any frame; the projected gap only opens |
+| sheet / lean / dent uniforms on home panels | 0 on every viewport |
+| phone: `u_bulgeA` at rest / during a gesture / after settling | 3.7e-11 / 5.896 / 8.3e-9 |
+
+
+### 7.3 Interaction, mobile, build
+
+| check | result |
+| --- | --- |
+| `public/_nuxt/CSMsEA09.js` vs `vendor/original/CSMsEA09.js` | byte-identical (the phone's controller is untouched) |
+| production build (`npm run build`) | 11 routes, 11 payloads, 1 patched string, mode=pristine-localized |
+| patch notes | `vendor/PATCHES.md` regenerated, readable markdown |
+| panels and captions registered | 8 / 8 on 390, 768, 834, 1280 and 1440 |
+| open project from the gallery | `/projects/dogelon-mars` renders (h1 "Dogelon Mars", canvas, 0 gallery cards) |
+| return to home | `/` restores 8 panels and the gallery scrolls again |
+| page errors during all of the above | none |
+| input paths | wheel (all traces), arrow key, pointer drag all move the column and produce the response; all go through the vendor's own `vs` stream |
+| phone at 390x844 | still bends (5.90 of response), still settles to 0, sheet terms still 0 |
+
+The one failed request seen in the navigation run is a pre-existing missing project video
+(`high.mp4`), unrelated to this patch.
+

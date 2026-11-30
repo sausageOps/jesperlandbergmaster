@@ -189,36 +189,27 @@ for (const f of fs.readdirSync(path.join(root, 'vendor/original'))) {
     `1920px track cap; the original controller breakpoint remains 650px. The WebGL mirror\n` +
     `reads the box from the DOM and images retain their per-project cover fit. Other route\n` +
     `markup retains its existing normalization.\n\n` +
-    `## Desktop/tablet vertical gallery (mriNB3Nt.js + home SSR)\n` +
-    `The home-only patch in \`scripts/gallery-vertical.mjs\` replaces the desktop\n` +
-    `carousel with a vertical controller and responsive layout at 650px and up.\n` +
-    `The mobile column, shared input plugin, folio and shaders remain unchanged.\n` +
-    `It also anchors the home floor and clears stale intro-bar clips for this mode.\n\n` +
-    `## Flat desktop/tablet gallery panels (home chunk only)\n` +
-    `The home patch neutralizes the card ribbon, lean and hover dent uniforms at\n` +
-    `650px and above; title and strip-pill poses follow the flat cards. The original\n` +
-    `shader, geometry, mobile path, project routes and floor shader are unchanged.\n\n` +
-    `## Desktop/tablet continuous ribbon (home chunk only)\n` +
-    `The >=650px home controller moves the gallery as one track, the way the mobile\n` +
-    `column does: the eased scroll is reduced to a single ribbon period (the whole\n` +
-    `sequence plus one row gap, i.e. mobile's scrollHeight + rowGap) and every panel\n` +
-    `is placed by adding whole periods to that one value. Panels keep their measured\n` +
-    `rects, so their relative spacing is constant by construction; there is no perf-\n` +
-    `card scroll animation, momentum or snapping. Panels are plain coplanar planes:\n` +
-    `the card sheet/lean terms and the hover dent are held at zero, so no panel\n` +
-    `bends, twists or dents. Mobile geometry, controller, shaders and renderer are\n` +
-    `untouched.\n\n` +
-    `## Desktop/tablet scroll-linked body response (home chunk only)\n` +
-    `The mobile sheet answers a gesture through the renderer's smoothed scroll\n` +
-    `signal. At 650px and above the same signal drives ONE rigid body transform for\n` +
-    `the whole track - a lean about the viewport centre plus a pull-back along Z -\n` +
-    `so the ribbon responds to position and velocity without any panel deforming:\n` +
-    `all on-screen cards, titles and strip pills receive the identical quaternion\n` +
-    `and the identical offset, and every panel stays a flat, coplanar plane. The\n` +
-    `lean and pull are advanced in wall-clock time from the pending scroll the\n` +
-    `track reports, settle to exactly zero when the gesture eases out, and are\n` +
-    `removed with the home component. Nothing is derived per card, so there is no\n` +
-    `per-panel lag, drift or momentum.\n\n` +
+    `## Desktop/tablet scrolling (mriNB3Nt.js + home SSR)\n` +
+    `At 650px and above the home component instantiates the small-screen column\n` +
+    `controller itself (\`b\` in CSMsEA09.js, the same function the mobile branch\n` +
+    `calls) on the same track element, with the same velocity callback\n` +
+    `(\`setScroll\`), the same easing, wrapping, parking and pointer-delta\n` +
+    `handling. Only the \`enabled\` predicate differs. The vendor carousel\n` +
+    `controller stays in the chunk but is no longer used on this route, and the\n` +
+    `mobile instance is unchanged.\n` +
+    `\n` +
+    `## Desktop/tablet flat panels (home chunk only)\n` +
+    `The only surface term the home gallery receives from the renderer is the\n` +
+    `scroll response (\`u_bulgeA\`, from \`setScroll\` -> \`applyBulge\`), a parabola\n` +
+    `across a panel's height. A flat panel takes the plane through that same\n` +
+    `surface at its own top and bottom edges, using the renderer's own amplitude\n` +
+    `and half height: the plane equals the surface at both edges, and everywhere\n` +
+    `between them to within the curvature of one panel height. Titles and strip\n` +
+    `pills are welded to their panel's plane, so nothing separates. The static\n` +
+    `sheet depth, bank, rear lift, door lean and hover dent are zero for home\n` +
+    `cards on every breakpoint or are held at zero here, so no panel bends,\n` +
+    `twists, dents or changes shape.\n` +
+    `\n` +
     `## Desktop/tablet mobile-reference edge\n` +
     `The home patch reuses the mobile WebGL viewport veil: its alpha follows the\n` +
     `same exponential as the mobile column instead of fading out on desktop. The\n` +
