@@ -38,6 +38,18 @@ reimplemented, per panel or otherwise. The sheet depth, bank, rear lift, door le
 and hover dent stay at zero for these panels, and the meshes themselves stay flat
 and unmoved, so only the shader curves.
 
+## Desktop gallery centring experiment (off by default)
+Two URL-gated variants of the home gallery (?gallery=centre-hard and
+?gallery=centre-soft) pin the panel nearest the viewport centre on the
+viewport centre while scrolling. The column is untouched: the variant adds one
+global offset per frame and applies it only where the folio poses from, i.e.
+the cached _vrect used by cardPose, syncTitles and syncPill. Without the
+parameter nothing is installed and the offset stays zero.
+docs/qa/GALLERY_CENTRE_EXPERIMENT.md records the measurements and the
+conflict: exact centring makes the drawn position a staircase of one panel
+pitch (622.4 px at 1280x800) per step, while the continuous variant only holds
+the centre at low speed.
+
 ## Desktop/tablet mobile-reference edge
 The home patch reuses the mobile WebGL viewport veil: its alpha follows the
 same exponential as the mobile column instead of fading out on desktop. The

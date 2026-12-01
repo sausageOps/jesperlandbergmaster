@@ -210,6 +210,18 @@ for (const f of fs.readdirSync(path.join(root, 'vendor/original'))) {
     `and hover dent stay at zero for these panels, and the meshes themselves stay flat\n` +
     `and unmoved, so only the shader curves.\n` +
     `\n` +
+    `## Desktop gallery centring experiment (off by default)\n` +
+    `Two URL-gated variants of the home gallery (?gallery=centre-hard and\n` +
+    `?gallery=centre-soft) pin the panel nearest the viewport centre on the\n` +
+    `viewport centre while scrolling. The column is untouched: the variant adds one\n` +
+    `global offset per frame and applies it only where the folio poses from, i.e.\n` +
+    `the cached _vrect used by cardPose, syncTitles and syncPill. Without the\n` +
+    `parameter nothing is installed and the offset stays zero.\n` +
+    `docs/qa/GALLERY_CENTRE_EXPERIMENT.md records the measurements and the\n` +
+    `conflict: exact centring makes the drawn position a staircase of one panel\n` +
+    `pitch (622.4 px at 1280x800) per step, while the continuous variant only holds\n` +
+    `the centre at low speed.\n` +
+    `\n` +
     `## Desktop/tablet mobile-reference edge\n` +
     `The home patch reuses the mobile WebGL viewport veil: its alpha follows the\n` +
     `same exponential as the mobile column instead of fading out on desktop. The\n` +
