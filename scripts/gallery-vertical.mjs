@@ -22,69 +22,6 @@ function replaceOnce(text, from, to, name) {
   return text.replace(from, to);
 }
 
-
-// ---------------------------------------------------------------------------
-// Desktop-only scroll-to-centre EXPERIMENT. Off unless the URL asks for it:
-//
-//   ?gallery=centre-hard   the panel nearest the viewport centre is pinned to
-//                          the exact centre for the whole interaction
-//   ?gallery=centre-soft   the same pull, faded with distance, so the drawn
-//                          position stays a continuous function of the scroll
-//
-// The column places every panel by writing that panel's own translate3d, from
-// the scroll value it already eased. This correction runs immediately after
-// those writes, in the same frame and before paint (a MutationObserver on the
-// style attributes is delivered as a microtask when the writing task ends),
-// and adds one offset to every panel. The offset is a pure function of the
-// scroll phase within one panel pitch, so all panels receive the same one and
-// the ribbon stays rigid. Easing, momentum, wrapping, parking, the velocity
-// callback and the controller itself are untouched: only the drawn value is
-// rewritten, after the fact. Without the parameter nothing is installed.
-const centreExperiment = `
-const __gvCentreMode=(function(){try{const m=/[?&]gallery=centre-(hard|soft)/.exec(location.search);return m?m[1]:null}catch(e){return null}})();
-let __gvCentrePitch=0,__gvCentreObserver=null;
-const __gvCentrePitchOf=function(card){
-if(__gvCentrePitch)return __gvCentrePitch;
-const parent=card&&card.parentElement;if(!parent)return 600;
-const arts=[];for(const c of parent.children)if(c.tagName==="ARTICLE")arts.push(c);
-if(arts.length>1){const d=arts[1].offsetTop-arts[0].offsetTop;if(d>0)__gvCentrePitch=d}
-return __gvCentrePitch||600};
-const __gvCentreState={shift:0};
-const __gvCentreApply=function(){
-const track=document.querySelector(".gallery-vertical-track");
-if(!track)return;
-const cards=[];for(const c of track.querySelectorAll("article"))cards.push(c);
-if(!cards.length)return;
-const H=innerHeight||1;
-let best=0,bestAbs=Infinity;
-for(const c of cards){
-const r=c.getBoundingClientRect();
-const e=r.top+r.height/2-H/2;
-const a=e<0?-e:e;
-if(a<bestAbs){bestAbs=a;best=e}}
-if(!isFinite(bestAbs))return;
-const pitch=__gvCentrePitchOf(cards[0]);
-let factor=1;
-if(__gvCentreMode==="soft"){const R=0.42*pitch;factor=bestAbs>=R?0:1-(bestAbs/R)*(bestAbs/R)}
-__gvCentreState.shift=best*factor;
-};
-const __gvCentreAttach=function(){
-if(__gvCentreObserver)return !0;
-const track=document.querySelector(".gallery-vertical-track");
-if(!track)return !1;
-__gvCentreObserver=new MutationObserver(function(){__gvCentreApply()});
-__gvCentreObserver.observe(document.documentElement,{attributes:!0,attributeFilter:["style"],subtree:!0});
-return !0};
-const __gvCentre=function(root){
-if(!__gvCentreMode)return root;
-if(__gvCentreAttach())return root;
-let tries=0;
-const retry=function(){if(__gvCentreAttach()||++tries>240)return;requestAnimationFrame(retry)};
-requestAnimationFrame(retry);
-if(typeof window!=="undefined")window.addEventListener("resize",function(){__gvCentrePitch=0},{passive:!0});
-return root};
-`;
-
 const flatHomeCards = `
 // Desktop and tablet run the mobile column controller itself (see
 // patchHomeChunk), so the scroll position, easing, momentum, wrapping and
@@ -99,22 +36,6 @@ const flatHomeCards = `
 // here - the renderer still computes bulge from setScroll, and the shader still
 // does the deformation. Only the gate is bypassed, for the materials of this
 // home track, while the home component is mounted on a wide viewport.
-// The folio poses every panel, caption and pill from a cached _vrect, so the
-// centring experiment offsets that rect for the duration of each pose instead
-// of moving the DOM (which the controller owns). One shift per frame is read
-// by all of them, so nothing can tear.
-const shiftedRect=(el)=>{
-  const state=typeof __gvCentreState==="object"&&__gvCentreState?__gvCentreState:null;
-  if(g.small||!state||!state.shift||!el||!el._vrect)return null;
-  const v=el._vrect;
-  el._vrect={left:v.left,top:v.top-state.shift,width:v.width,height:v.height,right:v.right,bottom:v.bottom-state.shift};
-  return v;
-};
-const poseShifted=(el,run)=>{
-  const saved=shiftedRect(el);
-  if(!saved)return run();
-  try{return run()}finally{el._vrect=saved}
-};
 const originalCardPose=r.cardPose,originalSyncTitles=r.syncTitles,originalSyncPill=r.syncPill,originalApplyBulge=r.applyBulge;
 const dentValues=new Map();
 // Uniform blocks of the home track's own meshes (panels, captions, strip pills).
@@ -133,7 +54,7 @@ r.applyBulge=function(uniforms,scale=1){
   return originalApplyBulge.call(this,uniforms,scale);
 };
 r.cardPose=function(el){
-  const pose=poseShifted(el,()=>originalCardPose.call(r,el));
+  const pose=originalCardPose.call(r,el);
   const inTrack=trackOf(el);
   if(!g.small&&pose&&inTrack){
     // The sheet depth, bank, rear lift, door lean and hover dent belong to the
@@ -158,18 +79,12 @@ r.syncTitles=function(sheet,dt){
   // alpha and apply the exact mobile exponential instead, retaining its shader,
   // edge width, draw order and existing hideHome transition.
   const veil=r.veil,previous=veil?.material.uniforms.u_alpha.value;
-  // Captions read their panel's cached rect; offset it for the whole pass so
-  // every caption under the same panel moves with it.
-  const restored=[];
-  for(const title of r.texts){const card=title.card;const saved=shiftedRect(card);if(saved)restored.push([card,saved])}
-  let result;
-  try{result=originalSyncTitles.call(r,{A:0,W:0,D:0,V:0,T:sheet.T,C:sheet.C},dt)}
-  finally{for(const [card,saved] of restored)card._vrect=saved}
+  const result=originalSyncTitles.call(r,{A:0,W:0,D:0,V:0,T:sheet.T,C:sheet.C},dt);
   if(veil&&!r.veilOut){const alpha=veil.material.uniforms.u_alpha;alpha.value=previous+((r.texts.length?1:0)-previous)*(1-Math.exp(-8*dt))}
   return result;
 };
 r.syncPill=function(pill,...args){
-  const result=poseShifted(pill&&pill.el,()=>originalSyncPill.call(r,pill,...args));
+  const result=originalSyncPill.call(r,pill,...args);
   if(!g.small&&pill.strip&&pill.el&&trackOf(pill.el)&&pill.mesh){
     const u=pill.mesh.material.uniforms;
     homeSurface.add(u);
@@ -192,7 +107,7 @@ export function patchHomeChunk(input) {
   // unchanged. Only the enabled predicate differs between the two instances.
   out = replaceOnce(out,
     'const{measure:C,center:j}=ie({track:p,velocity:e=>r.setVelocity(e),enabled:z(()=>!g.small)}),{measure:A,center:E}=se({inner:p,outer:v,velocity:e=>r.setScroll(e),enabled:z(()=>g.small)});',
-    'const{measure:C,center:j}=se({inner:__gvCentre(p),outer:v,velocity:e=>r.setScroll(e),enabled:z(()=>!g.small)}),{measure:A,center:E}=se({inner:p,outer:v,velocity:e=>r.setScroll(e),enabled:z(()=>g.small)});',
+    'const{measure:C,center:j}=se({inner:p,outer:v,velocity:e=>r.setScroll(e),enabled:z(()=>!g.small)}),{measure:A,center:E}=se({inner:p,outer:v,velocity:e=>r.setScroll(e),enabled:z(()=>g.small)});',
     'home column controller');
   // The column owns the pointer delta on its own axis; on this route the
   // sequence is vertical on every viewport.
@@ -213,7 +128,6 @@ export function patchHomeChunk(input) {
   out = replaceOnce(out, 'return P(()=>{u=!1,restoreHomeGrid(),r.syncEnv=originalSyncEnv}),F(async()=>{', flatHomeCards + 'return P(()=>{u=!1,restoreHomeGrid(),r.syncEnv=originalSyncEnv}),F(async()=>{', 'flat home card lifecycle');
   // Injected once by the home route module for client-side navigation; the same
   // stylesheet is already in the home SSR head before the first paint.
-  out = centreExperiment + out;
   return `if(typeof document!=="undefined"&&!document.getElementById("gallery-vertical-style")){const e=document.createElement("style");e.id="gallery-vertical-style";e.textContent=${JSON.stringify(css)};document.head.appendChild(e)}\n` + out;
 }
 

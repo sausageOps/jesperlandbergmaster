@@ -1,17 +1,22 @@
 # Desktop gallery: keeping the focused panel centred (experiment)
 
-Status: **experiment, off by default, not enabled anywhere.** Two variants are
-installed behind URL parameters and nothing else in the site changes. The
-measurements below are what the experiment does and what it costs.
+Status: **historical record — REVERTED.** The experiment and both variants were
+removed from the code (see "Reverted" at the end); the gallery runs the
+continuous ribbon exactly as before. Nothing below is active, and the URL
+parameters no longer exist. The document is kept for the measurements and for
+the reasoning about why exact centring and a continuous ribbon are incompatible.
+
+When it was live, two variants were installed behind URL parameters and nothing
+else in the site changed. The measurements below are what the experiment did and
+what it cost.
 
 ```
-http://127.0.0.1:3000/?gallery=centre-hard     exact centring
-http://127.0.0.1:3000/?gallery=centre-soft     centring with a continuous falloff
+/?gallery=centre-hard     exact centring          (removed with the revert)
+/?gallery=centre-soft     centring with a continuous falloff   (removed)
 ```
 
-Both apply on viewports at or above the existing 650 px controller switch; the
-phone branch (`g.small`) is never touched, so tablet and mobile keep running the
-unmodified column.
+Both applied on viewports at or above the existing 650 px controller switch; the
+phone branch (`g.small`) was never touched.
 
 ---
 
@@ -172,3 +177,20 @@ nothing at speed, and produces the centred picture at rest; it is not
 implemented here because it is a different interaction from the one specified,
 and it is the option I would pick if the goal is the resting composition rather
 than centring during the gesture.
+
+---
+
+## Reverted
+
+The experiment was removed in full. `scripts/gallery-vertical.mjs` and
+`scripts/build.mjs` were restored to their state before it (commit `096d0da`),
+which removed the module-level centring block, the MutationObserver, the
+`centre-hard` / `centre-soft` parsing and offset, the `__gvCentre(p)` wrap of
+the desktop column instance, and the `shiftedRect` / `poseShifted` rect offsets
+inside `cardPose`, `syncTitles` and `syncPill`. `public/_nuxt/mriNB3Nt.js` and
+`vendor/PATCHES.md` were regenerated from that source and are byte-identical to
+`096d0da`. `CSMsEA09.js` and `DZyj3ghP.js` were never modified by it.
+
+With the block gone, the folio poses from the controller's own cached `_vrect`
+again, unwrapped and unshifted, so the drawn position is the continuous wrap of
+the shared controller with nothing added to it.
