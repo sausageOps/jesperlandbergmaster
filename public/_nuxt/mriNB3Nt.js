@@ -4,89 +4,73 @@ import{a0 as I,a3 as P,aj as $,a7 as k,af as T,a6 as V,a4 as F,ad as c,ao as O,a
 `).slice(2,6).join(" | "));const u=w?.[f];u&&(a.t=a.a=(u.start+h.ww+u.end)/2-h.ww/2,p=f,i=h.ww,C(w,v,a.a,!0))},A=({deltaY:f,deltaX:u,event:e})=>{if(!c(b)||(console.warn("[CAR] vs",f,u,e&&e.type,Math.round(performance.now())),e?.ctrlKey)||(a.t+=f+(u||0),h.small))return;const t=h.ww*le,l=a.t-a.a;a.t=a.a+Math.tanh(l/t)*t},E=({ratio:f})=>{if(!c(b))return;const u=Math.min(f,2);a.a=ee(a.a,a.t,g*u),a.a=Math.round(a.a*100)/100,_?.(a.t-a.a),C(w,v,a.a)};return F(()=>{r.on("vs",A),r.on("tick",E),r.on("resize",m)}),P(()=>{r.off("vs",A),r.off("tick",E),r.off("resize",m)}),{measure:m,center:j}},ue=["href"],ce=["href"],pe=["href"],de=["data-id","onClick","onPointerenter","onPointerleave"],fe={class:"pointer-events-none absolute bottom-10 inset-x-10 s:bottom-10 s:inset-x-20 flex items-end justify-between"},he={class:"whitespace-nowrap text-16 s:text-18 tracking-[-0.05em]","data-title":""},ve={__name:"index",async setup(S){let _,b;const{$folio:r,$dato:h,$resize:g}=I(),a=W(),w=D(),v=T(null),p=T(null),{data:i}=([_,b]=H(()=>K("featured",()=>h.featured())),_=await _,b(),_),m=q();te(()=>{const e=`${m}/#person`,t=m+w.path;return{"@context":"https://schema.org","@graph":[{"@type":"Person","@id":e,name:d.name,url:`${m}/`,jobTitle:d.role,description:`${d.summary} ${d.about}`,email:d.email,knowsAbout:d.craft,sameAs:d.profiles.map(l=>l.url)},{"@type":"WebSite","@id":`${m}/#website`,url:`${m}/`,name:d.name,inLanguage:"en",publisher:{"@id":e}},{"@type":"ProfilePage","@id":`${t}#page`,url:t,name:d.name,isPartOf:{"@id":`${m}/#website`},mainEntity:{"@id":e},hasPart:(i.value||[]).map(l=>({"@type":"CreativeWork","@id":`${m}/projects/${l.slug}#work`,name:l.title,url:`${m}/projects/${l.slug}`,description:N(l.description)||void 0,creator:{"@id":e}}))}]}});const{measure:C,center:j}=se({inner:p,outer:v,velocity:e=>r.setScroll(e),enabled:z(()=>!g.small)}),{measure:A,center:E}=se({inner:p,outer:v,velocity:e=>r.setScroll(e),enabled:z(()=>g.small)});ne({axis:z(()=>"y")});const f=e=>{r.select(e.slug),a.push(`/projects/${e.slug}`)};re(()=>{const e=i.value||[];if(!e.length)return[];const t=Math.max(0,e.findIndex(n=>n.slug===r.returning)),l=n=>`/projects/${e[(n+e.length)%e.length].slug}`;return[l(t),l(t+1),l(t-1)]});let u=!0;const originalSyncEnv=r.syncEnv;let savedHomeGrid=null;const restoreHomeGrid=()=>{if(savedHomeGrid!==null&&r.ground){r.ground.material.uniforms.u_grid.value=savedHomeGrid;savedHomeGrid=null}};r.syncEnv=function(){if(g.small){restoreHomeGrid();return originalSyncEnv.call(r)}let result;if(!r.cards.length||!r.cards[0]?.el?.isConnected)result=originalSyncEnv.call(r);else{const first=r.cards[0],box=first.el._vrect||first.el.getBoundingClientRect(),top=(g.wh-box.height)/2,anchor={isConnected:!0,getBoundingClientRect:()=>({left:box.left,top,width:box.width,height:box.height,right:box.right,bottom:top+box.height})};r.cards[0]={el:anchor};try{result=originalSyncEnv.call(r)}finally{r.cards[0]=first}}if(r.ground){const uniforms=r.ground.material.uniforms;if(savedHomeGrid===null)savedHomeGrid=uniforms.u_grid.value;uniforms.u_grid.value=0;uniforms.u_reflA.value=0;r.core.reflectOn=!1}return result};
 // Desktop and tablet run the mobile column controller itself (see
 // patchHomeChunk), so the scroll position, easing, momentum, wrapping and
-// parking below are the small-screen implementation unchanged. What this block
-// decides is the surface that column bends.
+// parking are the small-screen implementation unchanged. What is left is the
+// surface that column bends the panels with, and that is the phone's own.
 //
-// The mobile card shader displaces every vertex of a panel by
-//     z += u_bulgeA * (1 - clamp(y / u_bulgeH, -1, 1)^2)
-// where u_bulgeA is the renderer's own response to the track's velocity
-// (setScroll -> this.bulge) and u_bulgeH is the frustum's half height. A flat
-// panel cannot bend, so each panel takes the plane through that same surface at
-// its own top and bottom edges: equal to the mobile curve at both edges, and
-// equal to it in between to within the curvature of one panel height. The
-// amplitude and half height are read from the renderer (r.bulge / r.bulgeH),
-// never chosen here. Everything else in the mobile sheet - the static depth S,
-// its bank, the rear lift and the door lean - is a fixed deformation rather
-// than a scroll response, so it stays off and the panels stay flat and
-// coplanar at rest.
-const originalCardPose=r.cardPose,originalSyncTitles=r.syncTitles,originalSyncPill=r.syncPill;
-const dentValues=new Map(),weldBases=new Map();
-const panelChord=new WeakMap();
+// The mobile card shader displaces every vertex by
+//     w.z += u_bulgeA * (1 - clamp(w.y / u_bulgeH, -1, 1)^2)
+// with u_bulgeA = 1.3 * this.bulge and u_bulgeH = this.bulgeH, written by the
+// renderer's applyBulge. The renderer gates that call to small screens:
+// applyBulge(uniforms, small ? 1.3 : 0). The bow itself is not reimplemented
+// here - the renderer still computes bulge from setScroll, and the shader still
+// does the deformation. Only the gate is bypassed, for the materials of this
+// home track, while the home component is mounted on a wide viewport.
+const originalCardPose=r.cardPose,originalSyncTitles=r.syncTitles,originalSyncPill=r.syncPill,originalApplyBulge=r.applyBulge;
+const dentValues=new Map();
+// Uniform blocks of the home track's own meshes (panels, captions, strip pills).
+const homeSurface=new WeakSet();
 const restoreDents=()=>{for(const [uniform,value] of dentValues)uniform.value=value;dentValues.clear()};
-const restoreWelds=()=>{for(const [mesh,base] of weldBases)mesh.quaternion.copy(base);weldBases.clear()};
 // A panel never changes parent for the life of its element, so resolve track
 // membership once instead of walking the DOM every frame.
-const trackOf=el=>el._gvInTrack!==void 0?el._gvInTrack:(el._gvInTrack=!!el.closest(".gallery-vertical-track"));
-const Vec3=r.core.camera.position.constructor,Quat=r.core.camera.quaternion.constructor;
-const chordAxis=new Vec3(1,0,0),chordQuat=new Quat();
+const trackOf=el=>el&&(el._gvInTrack!==void 0?el._gvInTrack:(el._gvInTrack=!!el.closest(".gallery-vertical-track")));
 // The renderer's own multiplier for a card on a small screen (applyBulge).
 const BULGE_CARD=1.3;
-const unit=v=>v<-1?-1:v>1?1:v;
-// Weld a caption or strip pill to the plane of its panel: same pitch, and the
-// depth that plane has at the caption's own height. Its base orientation is
-// written once by the renderer, so it is cached and restored.
-const weld=(mesh,chord)=>{
-  let base=weldBases.get(mesh);
-  if(!base)weldBases.set(mesh,base=mesh.quaternion.clone());
-  if(!chord){mesh.quaternion.copy(base);return}
-  const dy=mesh.position.y-chord.y;
-  mesh.position.y=chord.y+dy*Math.cos(chord.a);
-  mesh.position.z+=chord.z+dy*Math.sin(chord.a);
-  mesh.quaternion.copy(base).premultiply(chordQuat.setFromAxisAngle(chordAxis,chord.a));
+// applyBulge is shared by every route, so the substitution is limited to the
+// uniforms registered above and is gone with this component's lifetime. The
+// value written is the renderer's own this.bulge and this.bulgeH.
+r.applyBulge=function(uniforms,scale=1){
+  if(!g.small&&uniforms&&homeSurface.has(uniforms))scale=BULGE_CARD;
+  return originalApplyBulge.call(this,uniforms,scale);
 };
 r.cardPose=function(el){
   const pose=originalCardPose.call(r,el);
-  if(!g.small&&pose&&trackOf(el)){
-    // The mobile sheet deforms the panel itself; a flat panel keeps the rect
-    // the column controller measured.
+  const inTrack=trackOf(el);
+  if(!g.small&&pose&&inTrack){
+    // The sheet depth, bank, rear lift, door lean and hover dent belong to the
+    // project-page surfaces; they stay off and the panel keeps the rect the
+    // column measured. The bow is the shader's, applied after this pose.
     pose.sheet=null;
-    const dent=r.reg.get(el.dataset.id)?.mesh?.material?.uniforms?.u_dent;
-    if(dent){if(!dentValues.has(dent))dentValues.set(dent,dent.value);dent.value=0}
-    const amp=(r.bulge||0)*BULGE_CARD,half=r.bulgeH||0,h=pose.scale.y;
-    if(Math.abs(amp)>1e-4&&half>1e-4&&h>0){
-      const y0=pose.pos.y-h/2,y1=pose.pos.y+h/2,
-        z0=amp*(1-unit(y0/half)**2),z1=amp*(1-unit(y1/half)**2),
-        a=Math.atan((z1-z0)/(y1-y0));
-      pose.pos.z+=(z0+z1)/2;
-      pose.quat=chordQuat.setFromAxisAngle(chordAxis,a);
-      panelChord.set(el,{y:pose.pos.y,z:pose.pos.z,a});
-    }else panelChord.delete(el);
+    const u=r.reg.get(el.dataset.id)?.mesh?.material?.uniforms;
+    if(u){homeSurface.add(u);const dent=u.u_dent;if(dent){if(!dentValues.has(dent))dentValues.set(dent,dent.value);dent.value=0}}
   }
   return pose;
 };
 r.syncTitles=function(sheet,dt){
-  if(g.small){restoreDents();restoreWelds();return originalSyncTitles.call(r,sheet,dt)}
+  if(g.small){restoreDents();return originalSyncTitles.call(r,sheet,dt)}
+  // Captions are separate meshes over the same surface: register them first so
+  // the renderer's own applyBulge gives them the panels' amplitude, then run the
+  // shared method with the sheet terms zeroed (no depth, bank, lean or twist).
+  for(const title of r.texts){
+    const u=title.material?.uniforms;
+    if(u&&trackOf(title.card))homeSurface.add(u);
+  }
   // The shared method fades the veil out on desktop. Start from its previous
   // alpha and apply the exact mobile exponential instead, retaining its shader,
   // edge width, draw order and existing hideHome transition.
   const veil=r.veil,previous=veil?.material.uniforms.u_alpha.value;
   const result=originalSyncTitles.call(r,{A:0,W:0,D:0,V:0,T:sheet.T,C:sheet.C},dt);
   if(veil&&!r.veilOut){const alpha=veil.material.uniforms.u_alpha;alpha.value=previous+((r.texts.length?1:0)-previous)*(1-Math.exp(-8*dt))}
-  for(const title of r.texts){
-    const card=title.card,mesh=title.mesh;
-    if(!mesh||!card||!trackOf(card)||card._parked)continue;
-    weld(mesh,panelChord.get(card));
-  }
   return result;
 };
 r.syncPill=function(pill,...args){
   const result=originalSyncPill.call(r,pill,...args);
-  if(!g.small&&pill.strip&&pill.el&&trackOf(pill.el)){
+  if(!g.small&&pill.strip&&pill.el&&trackOf(pill.el)&&pill.mesh){
     const u=pill.mesh.material.uniforms;
+    homeSurface.add(u);
     u.u_sheetW.value=0;u.u_sheetD.value=0;u.u_sheetV.value=0;u.u_leanA.value=0;u.u_leanW.value=0;
-    weld(pill.mesh,panelChord.get(pill.el.closest("[data-gl=card]")));
+    u.u_bulgeA.value=(r.bulge||0)*BULGE_CARD;u.u_bulgeH.value=r.bulgeH||0;
   }
   return result;
 };
-P(()=>{restoreDents();restoreWelds();r.cardPose=originalCardPose;r.syncTitles=originalSyncTitles;r.syncPill=originalSyncPill});
+P(()=>{restoreDents();r.cardPose=originalCardPose;r.syncTitles=originalSyncTitles;r.syncPill=originalSyncPill;r.applyBulge=originalApplyBulge});
 return P(()=>{u=!1,restoreHomeGrid(),r.syncEnv=originalSyncEnv}),F(async()=>{if(await G(),!u||(r.declare(),C(),A(),!i.value?.length)||(await r.booted,!u))return;const e=i.value.findIndex(t=>t.slug===r.returning);j(e>=0?e:0),E(e>=0?e:0),r.showTitles([...p.value?.children||[]].map((t,l)=>({card:t,el:t.querySelector("[data-title]"),slug:i.value[l]?.slug}))),r.showHome(v.value,i.value).then(()=>{if(!g.small)for(const card of r.cards){const clip=card.mesh.material.uniforms.u_clipOn;if(clip)clip.value=0}}),r.preloadAll(i.value),h.projects().then(t=>r.preloadThumbs(t)).catch(()=>{})}),P(()=>r.hideHome()),(e,t)=>{const l=U,n=ae;return $(),k("main",{ref_key:"root",ref:v,class:"fixed inset-0 overflow-hidden"},[B(l,null,{default:J(()=>[o("h1",null,y(c(d).name)+" — "+y(c(d).role.toLowerCase()),1),o("p",null,y(c(d).summary),1),o("p",null,y(c(d).about),1),o("p",null,y(c(d).awards)+".",1),t[3]||(t[3]=o("h2",null,"Featured work",-1)),o("ul",null,[($(!0),k(M,null,L(c(i),s=>($(),k("li",{key:`readable-${s.slug}`},[o("a",{href:`/projects/${s.slug}`},y(s.title),9,ue),c(N)(s.description)?($(),k(M,{key:0},[Q(" — "+y(c(N)(s.description)),1)],64)):Z("",!0)]))),128))]),t[4]||(t[4]=o("h2",null,"Elsewhere",-1)),o("ul",null,[t[0]||(t[0]=o("li",null,[o("a",{href:"/full"},"Full index — every project by name")],-1)),t[1]||(t[1]=o("li",null,[o("a",{href:"/newsletter"},"Newsletter")],-1)),($(!0),k(M,null,L(c(d).profiles,s=>($(),k("li",{key:s.label},[o("span",null,y(s.label))]))),128)),o("li",null,[o("span",null,"Email")]),t[2]||(t[2]=o("li",null,[o("a",{href:"/llms.txt"},"llms.txt — what this site is, and when to use it")],-1))])]),_:1}),o("div",{ref_key:"track",ref:p,class:"absolute w-full left-0 top-0 s:top-1/2 flex flex-col s:flex-row s:-translate-y-1/2 gap-y-20 s:gap-x-10 px-20 s:px-0 gallery-vertical-track"},[($(!0),k(M,null,L(c(i),s=>($(),k("article",{key:s.slug,class:"relative w-full s:h-[43.5svh] s:max-h-[55rem] s:w-auto flex-none cursor-pointer rounded-15 s:rounded-20",style:X({aspectRatio:"auto"}),"data-id":s.slug,"data-gl":"card",onClick:R=>f(s),onPointerenter:R=>c(r).tone(s.slug,!0),onPointerleave:R=>c(r).tone(s.slug,!1)},[o("p",fe,[o("span",he,y(s.title),1),B(n)])],44,de))),128))],512)],512)}}};export{ve as default};

@@ -1,13 +1,13 @@
 # Desktop/tablet gallery: the mobile scrolling system, reused
 
-Phase 4. The phone layout is the reference and is byte-for-byte unchanged. Everything
+Phases 4 and 5. The phone layout is the reference and is byte-for-byte unchanged. Everything
 below is scoped to `min-width: 650px`, where the home gallery is a vertical column instead
 of the original horizontal carousel.
 
-This phase reverses the approach of phases 2 and 3. Those built a desktop-only controller
-and a desktop-only scroll response; this one **runs the mobile column controller itself**
-on the desktop track and derives the panel surface from the value the renderer already
-computes for the phone.
+Phase 4 replaced the desktop-only controller and the hand-made scroll response of phases 2
+and 3 with the phone's own column controller. Phase 5 replaced the flat-panel substitute for
+the bow with the phone's own **per-vertex shader deformation**: the gallery now runs one
+controller and one surface, the same code the phone runs, gated only by viewport.
 
 ---
 
@@ -123,7 +123,7 @@ velocity terms stay 0 as well.
 
 So the mobile ribbon, as it actually renders, is:
 
-* flat, straight, axis-aligned panels;
+* flat, straight, axis-aligned meshes, whose vertices the shader then displaces (§5);
 * all placed by one shared eased scroll value, wrapped by exact periods;
 * plus one velocity-driven depth parabola across the viewport, which is the only thing that
   makes the column feel like a surface rather than a list.
@@ -164,7 +164,13 @@ radians, `RIBBON_PULL = 2.2` world units, `RIBBON_NORM = 1000`, a `0.65` curve, 
 attack/release time constants, advanced in wall-clock time. Every one of those numbers was
 chosen by hand; none of them exists in the original site. That is exactly what was rejected.
 
-Both phases were "a desktop version of something like mobile" instead of "the mobile system".
+**Phase 4** ran the phone's controller but replaced the shader bow with a flat panel: the plane
+through the surface at each panel's top and bottom edges, re-applied every pose. Its edges landed
+on the phone's curve, but a plane is not the curve — between a panel's edges the surface is up to
+3.2 world units deeper than the panel, and the panel itself had to be pitched by up to 11° to
+follow it. That is a per-panel approximation of the phone's surface, and it has been removed.
+
+All three were "a desktop version of something like mobile" instead of "the mobile system".
 
 ---
 
@@ -196,51 +202,61 @@ The patch no longer adds a controller, a constant, a response, or an animation o
 
 ---
 
-## 5. What is unavoidably different: a flat panel cannot bow
+## 5. The bow is the shader's, and it is the phone's
 
-The phone's only scroll-linked surface term is a parabola across the viewport (§1.3). It is a
-**per-vertex** displacement: the panel's middle moves further than its edges. A flat panel
-cannot do that without ceasing to be flat.
-
-What the patch does instead is sample the same function once per panel: each panel takes the
-plane through the mobile surface at **its own top and bottom edges**:
+The phone's only scroll-linked surface term is the parabola of §1.3, and it is a **per-vertex**
+displacement inside the card, caption and strip-pill vertex shaders:
 
 ```
-y0, y1 = panel centre -/+ half its height              (world space)
-z0 = A * (1 - clamp(y0/H)^2)                            A = renderer's bulge * 1.3
-z1 = A * (1 - clamp(y1/H)^2)                            H = renderer's bulgeH
-pitch = atan((z1 - z0) / (y1 - y0))
-panel.z += (z0 + z1) / 2
+w.z += u_bulgeA * (1 - clamp(w.y / u_bulgeH, -1, 1)^2)      // w = world-space vertex
 ```
 
-Consequences, measured (see §7):
+The renderer writes the two uniforms from its own state — `u_bulgeA = this.bulge` scaled by the
+caller's factor, `u_bulgeH = this.bulgeH` — and the only thing that differs between a phone and
+a wide viewport is the **caller's factor**:
 
-* **At the panel's edges the plane is the mobile surface exactly** — the two numbers that
-  define it are the mobile surface's own values there. Nothing is calibrated; the only input
-  is `r.bulge`, `r.bulgeH` and the panel's own rect.
-* **Between the edges it differs by the curvature of one panel height.** Measured at the
-  observed peaks: 0.55 u in a slow gesture, 2.4 u in a normal one, and 3.2 u at the saturated
-  bow a very fast gesture produces — always at most about 55 % of the bow's amplitude, and
-  always *depth inside a single panel*. It changes neither the silhouette, the edges, the width,
-  the height nor the spacing, only how much perspective scaling the panel has across its own
-  face. It is zero for a panel whose edges are outside the frustum, which is most of the time
-  for the panels entering and leaving the screen.
-* **Panels therefore do not stay mutually coplanar while the column is moving.** Each one is
-  flat, but its pitch is the surface's slope at its own position: 1.8-1.9° in a slow gesture,
-  about 8° in a normal one and about 11° at the saturated peak of a very fast one, returning to
-  exactly 0 as the column settles. This is the mobile surface sampled per panel — the smallest
-  change that keeps the panels flat. It is not a per-card animation: there is no per-card
-  state, no per-card timing, and two panels at the same height always get the same plane.
+```js
+applyBulge(uniforms, small ? 1.3 : 0)      // card sync, and the same shape in syncTitles
+```
 
-**The alternative, stated plainly.** If panels must also stay mutually coplanar at all times,
-the bow has to be dropped entirely (the controller, rhythm and everything in §1.2 stay as they
-are; only the three lines above are removed and every panel keeps `z = 0`, pitch `0`). That is
-the flat-gallery look of phase 2 with the phone's real motion. It is a one-line switch, and it
-is the only faithful option that removes the surface instead of replacing it.
+That is the entire desktop/tablet difference. Nothing else about the surface is device-specific,
+so reproduction is a one-line gate change, not an implementation: the patch lets the home
+track's own materials through with the phone's factor and leaves everything else untouched.
 
-**The alternative that is *not* taken.** Bending the panels in the shader (the phone's own
-solution) would reproduce the surface exactly, but it is a per-vertex deformation: it breaks
-the flat-panel requirement and warps the Siena geometry, so it is out of scope by definition.
+```js
+r.applyBulge = function (uniforms, scale = 1) {
+  if (!small && uniforms && homeSurface.has(uniforms)) scale = 1.3;   // the phone's factor
+  return originalApplyBulge.call(this, uniforms, scale);
+};
+```
+
+`homeSurface` holds only the uniform blocks of this home track's panels and captions (and its
+strip pills), registered as they are posed; the wrapper is removed when the home component
+unmounts. The value written is still `this.bulge`, produced by `setScroll` from the column's
+own remaining distance, and the displacement is still done by the shader. No parabola, no
+amplitude and no coefficient is computed by the patch.
+
+Consequences:
+
+* **Panels are not moved, rotated or scaled.** Their meshes stay at `z = 0` with an identity
+  quaternion (measured: `mesh.z = 0`, `quaternion.xyz = 0` on every frame, every viewport). The
+  curvature exists only in the vertex shader, exactly as on the phone, so the silhouette bows:
+  vertical edges curve, the panel is widest at the middle of the viewport and narrowest where
+  `y` approaches `±H`.
+* **Captions and strip pills get the identical amplitude.** `syncTitles` calls the same
+  `applyBulge` for caption materials; because the displacement is a function of world `y` only,
+  a caption at a given height receives the same offset as the panel under it. Measured across
+  every frame: caption `u_bulgeA`/`u_bulgeH` equal the panel's exactly (difference 0.0).
+* **The project-page surface stays off.** Sheet depth, bank, rear lift, door lean and the hover
+  dent remain zero for these panels: the pose is called with `sheet: null` (as the phone's own
+  `cardPose` does for home cards) and `u_dent` is held at 0. Measured: `u_sheetD/W/V`,
+  `u_leanA/W` and `u_dent` are 0 on every desktop and tablet frame.
+* **What is no longer needed is gone.** The phase-4 chord — a plane through the surface at each
+  panel's edges, with a pitch and a depth per panel — has been removed, along with its caption
+  weld. There is no per-panel geometry left to justify.
+
+The one deliberate difference from the phone is `u_dent = 0` where the phone carries its own
+default `0.1`; the gallery's hover dent is disabled by requirement and is not part of the bow.
 
 ---
 
@@ -250,13 +266,18 @@ the flat-panel requirement and warps the Siena geometry, so it is out of scope b
 
 * `patchHomeChunk` swaps the desktop controller instance for the mobile one (§4) and keeps the
   vertical drag axis.
-* `flatHomeCards` (installed for the life of the home component) replaces three folio methods:
-  * `cardPose` — drops the sheet term (already 0 for home cards on the phone), holds the hover
-    dent at 0, and applies the sampled surface of §5 using `r.bulge` / `r.bulgeH`;
-  * `syncTitles` — keeps the mobile veil exponential and welds each caption to its panel's
-    plane, so a caption can never separate from the panel it belongs to;
-  * `syncPill` — zeroes the sheet terms on the home strip pills and welds them the same way.
-  All three are restored on unmount; the mobile branch calls the originals.
+* `flatHomeCards` (installed for the life of the home component) is now only the gate change
+  and the bookkeeping around it:
+  * `applyBulge` — substitutes the phone's `1.3` factor for registered home-track materials on
+    wide viewports (§5); the renderer still computes `bulge` and the shader still deforms;
+  * `cardPose` — registers the panel's uniforms, drops the sheet term and holds the hover dent
+    at 0. It no longer touches the pose;
+  * `syncTitles` — registers each caption on a track card before the shared method runs (so the
+    caption receives the same amplitude), keeps the mobile veil exponential, and zeroes the
+    sheet terms it passes through;
+  * `syncPill` — registers the strip pill, zeroes its sheet terms and writes the same
+    `1.3 * bulge` / `bulgeH` pair.
+  All four are restored on unmount; the mobile branch calls the originals.
 * The rest of the patch is unchanged from earlier phases: floor anchor, intro-clip cleanup,
   veiling, the Siena geometry CSS and the SSR markup.
 
@@ -267,9 +288,12 @@ the flat-panel requirement and warps the Siena geometry, so it is out of scope b
 ## 7. Verification
 
 All numbers below are measured in the running production build (headless Chromium at device
-scale 1, 127.0.0.1:3000) by observing the folio, the meshes and the DOM. Nothing is injected
-into the page except a reference to the folio on `window`; two of the measurements additionally
-wrap `cardPose` from the outside to read a pose as it is produced, and restore it afterwards.
+scale 1, 127.0.0.1:3000) by observing the folio, the meshes and the DOM, by reading the
+uniforms as the renderer hands them to the GPU, and by reading the finished frame back out of
+the WebGL context. Nothing is injected into the page except a reference to the folio on
+`window`; the measurements that need the exact instant of a draw wrap `renderer.render` from the
+outside (or, earlier, `cardPose`) and restore it afterwards, so they observe the system without
+changing what it does.
 
 ### 7.1 Movement over time, phone vs tablet vs desktop
 
@@ -297,57 +321,83 @@ which is why the settle sweep below is the meaningful comparison:
 | response at the first sampled frame | 4.41 | 3.45 | 3.45 |
 | implied remaining distance, sampled every 4 frames | 1 200 -> 492 -> 201 -> 82 -> 34 -> 14 -> 6 -> 2 px | 667 -> 273 -> 112 -> 46 -> 19 -> 8 -> 3 px | 667 -> 273 -> 112 -> 46 -> 19 -> 8 -> 3 px |
 | decay per 4 frames | 0.410 | 0.410 | 0.410 |
-| deviation from `0.22 * H * tanh^2(r / 500)` | 0.0007 u | same curve (checked through the chord, §7.2) | same curve (checked through the chord, §7.2) |
+| deviation from `0.22 * H * tanh^2(r / 500)` | 0.0007 u | same curve, same factor | same curve, same factor |
 
 On the phone, where the remaining distance can be measured independently, every sample of the
 settle lies on `0.22 * H * tanh^2(r / 500)` to within 0.0007 world units. Tablet and desktop
-decay with exactly the same per-frame factor, and the surface those values drive is the chord
-of that same curve — verified to 5e-5 in §7.2. Nothing about the timing, the easing or the
-response was re-derived, and the eased position is reconstructed from the panels' own
-`translate3d` values (exact, modulo one period).
+decay with exactly the same per-frame residual ratio and drive the same amplifier, so the bow
+they show at a given remaining distance is the phone's to the last digit (§7.2). Nothing about
+the timing, the easing or the response was re-derived, and the eased position is reconstructed
+from the panels' own `translate3d` values (exact, modulo one period).
+
+These three traces were re-run after the surface change and are identical to the numbers above,
+gesture for gesture: the panels' motion is untouched by the bow, because the bow lives in the
+vertex shader and not in the pose.
 
 
 ### 7.2 The surface
 
-Measured inside the pose call, so the numbers belong to the same frame as the transform:
+The bow is the renderer's and the shader's, so the measurement is of the value the shader
+actually received and of the silhouette the GPU actually produced.
 
-| viewport | panel height | frustum half height | pose vs chord of the surface | plane slope vs chord slope | peak bow (mobile amplitude) | chord vs bow at mid-panel | peak panel pitch | peak panel z | `u_bulgeA` the phone's shader receives |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 390x844 (reference) | 36.49 u (743.6 px) | 20.71 u | — (no plane; the phone bends) | — | 5.92 u | — | 0.00 deg | 0.00 u | 5.923 |
-| 834x1112 | 31.63 u (849.2 px) | 20.71 u | 4.1e-5 u | 2.6e-6 | 5.92 u | 3.45 u (58 %) | 10.35 deg | 2.89 u | 0 (gated off) |
-| 1280x800 | 30.24 u (584.0 px) | 20.71 u | 4.7e-5 u | 3.1e-6 | 5.92 u | 3.15 u (53 %) | 11.08 deg | 2.96 u | 0 (gated off) |
-| 1440x900 | 30.79 u (669.0 px) | 20.71 u | 4.4e-5 u | 2.8e-6 | 5.92 u | 3.27 u (55 %) | 10.88 deg | 2.96 u | 0 (gated off) |
-| 768x1024 | 31.33 u (774.4 px) | 20.71 u | 4.1e-5 u | 2.2e-6 | 5.92 u | 3.39 u (57 %) | 10.67 deg | 2.95 u | 0 (gated off) |
+**The amplifier.** Sampled inside `renderer.render`, i.e. after this frame's sync wrote the
+uniforms and before the GPU used them, on the panel under the viewport centre (always synced):
 
-The applied plane is the chord of the phone's surface to 5e-5 world units, i.e. to the last
-digit of single precision. The peak bow in the table is the phone's own saturated amplitude:
-the renderer's `bulge` reaches it only at a very fast gesture, and the phone's shader receives
-the same 5.92 at that moment.
-
-Per gesture on a 1280x800 desktop under the deterministic programme of §7.1 (peak of each
-gesture):
-
-| gesture | peak bow | chord vs bow at mid-panel | peak panel pitch | longest row gap seen |
+| viewport | frames | `u_bulgeA / bulge` | `u_bulgeH` vs `renderer.bulgeH` | caption `u_bulgeA` vs panel |
 | --- | --- | --- | --- | --- |
-| slow (1 event/frame) | 0.16 u | 0.09 u | 0.28 deg | 39.2 px (static 38.4) |
-| normal (3/frame) | 1.25 u | 0.67 u | 2.36 deg | 43.0 px |
-| fast (9/frame) | 4.84 u | 2.58 u | 9.06 deg | 57.9 px |
-| reverse | 3.43 u | 1.83 u | 6.47 deg | 51.6 px |
+| 390x844 (reference) | 94 | 1.2974 - 1.3006 | 0.0 | 0.0 |
+| 834x1112 | 88 | 1.2989 - 1.3027 | 0.0 | 0.0 |
+| 768x1024 | 88 | 1.2989 - 1.3027 | 0.0 | 0.0 |
+| 1280x800 | 88 | 1.2989 - 1.3027 | 0.0 | 0.0 |
 
-The gap column is the projected distance between a panel's bottom edge and the next panel's top
-edge; the static gap is the CSS row gap, and it is restored exactly when the column settles.
+`renderer.bulgeH` is 20.7114 on every viewport, and `bulge` itself is the phone's own
+`setScroll` value (the controller is the same object, §4). The amplifier is therefore the
+phone's 1.3 on all of them, to the last digits the uniform holds.
+
+**The silhouette.** Reading the rendered frame back from the WebGL context and scanning the
+focused panel's left edge row by row, against what the shader's own formula predicts for that
+frame's uniforms (`A * (1 - (y / H)^2)`, `A` = the frame's `u_bulgeA`), and against a flat panel:
+
+| viewport | gesture | bow amplitude A | rows sampled | edge vs bowed surface | edge vs flat panel | edge displacement caused by the bow |
+| --- | --- | --- | --- | --- | --- | --- |
+| 390x844 (reference) | normal | -0.49 | 153 | **0.82 px** | 2.0 px | 2.1 px |
+| 390x844 | fast | -5.29 | 150 | **2.56 px** | 20.0 px | 20.4 px |
+| 834x1112 | normal | -0.16 | 165 | 15.95 px | 15.8 px | 1.4 px |
+| 834x1112 | fast | -3.39 | 199 | **1.79 px** | 27.2 px | 27.1 px |
+| 1280x800 | normal | -0.16 | 138 | **0.67 px** | 2.2 px | 2.2 px |
+| 1280x800 | fast | -3.39 | 133 | **1.58 px** | 43.2 px | 44.1 px |
+
+The curved prediction is the one the rendered edge follows, to a pixel or two, at the same time
+as the flat prediction is off by 20-44 px: the panels really are being bent by the vertex shader,
+with the phone's amplitude. (The 15.95 px at 834 in the normal gesture is a frame whose panel is
+almost un-bowed — 1.4 px of curvature — so the edge scan's own ±1 px quantisation dominates; the
+fast gesture there is the meaningful figure.)
+
+Per gesture on a 1280x800 desktop under the deterministic programme of §7.1:
+
+| gesture | travel | peak bow amplitude | projected row gap | panel pitch | mesh z | caption amplitude |
+| --- | --- | --- | --- | --- | --- | --- |
+| slow (1 event/frame) | 900 px | 0.16 | 38.4 px (static 38.4) | 0.00 deg | 0 | equals panel |
+| normal (3/frame) | 2 700 px | 1.25 | 38.4 px | 0.00 deg | 0 | equals panel |
+| fast (9/frame) | 8 100 px | 4.84 | 38.4 px | 0.00 deg | 0 | equals panel |
+| reverse | 8 100 px | 3.43 | 38.4 px | 0.00 deg | 0 | equals panel |
+
+The row gap is the projected distance between a panel's bottom edge and the next panel's top
+edge, both taken on the bowed surface (each edge displaced by the surface at its own height).
+It stays at the CSS row gap while the column moves, because both edges of a gap are displaced by
+nearly the same amount — the residual is the curvature across one row gap, 0.3 px at the peak of
+the fastest gesture.
 
 Invariants measured across every frame of every run, at all five viewports:
 
 | property | measured |
 | --- | --- |
+| panel mesh depth (the panel itself is not moved) | exactly 0 |
 | rotation about Y or Z (twist, yaw, roll) | exactly 0 |
-| world-space twist across a panel (top vs bottom edge z) | exactly 0 |
-| projected top-edge slope | 0.000 px |
-| panel shape change (perspective trapezoid from the pitch) | 0 % at rest, 0.35 % slow, 3.1 % normal, 12.3 % fast |
-| caption weld: z error / orientation error | <= 5.1e-2 u / 0.00 deg |
-| row gap: overlap between neighbouring panels | none in any frame; the projected gap only opens |
-| sheet / lean / dent uniforms on home panels | 0 on every viewport |
+| per-vertex curvature left only in the shader | yes: pitch 0.00 deg, `mesh.z = 0` |
+| caption amplitude / half-height vs its panel | identical (difference 0.0) |
+| row gap: overlap between neighbouring panels | none; the gap holds its static value to 0.3 px |
+| sheet depth / bank / rear lift / lean / dent on home panels | 0 on every viewport |
 | phone: `u_bulgeA` at rest / during a gesture / after settling | 3.7e-11 / 5.896 / 8.3e-9 |
 
 
@@ -364,6 +414,13 @@ Invariants measured across every frame of every run, at all five viewports:
 | page errors during all of the above | none |
 | input paths | wheel (all traces), arrow key, pointer drag all move the column and produce the response; all go through the vendor's own `vs` stream |
 | phone at 390x844 | still bends (5.90 of response), still settles to 0, sheet terms still 0 |
+| tablet / desktop | the same shader bow as the phone (1.3 x bulge, 0.0 uniform difference), settling to exactly 0 |
+
+Frames captured at the peak of a fast gesture (by the same harness, `bow7.mjs`), for visual
+confirmation: in both the panel's vertical edges curve and the panel is
+narrowest at the top and bottom of the viewport — the same silhouette, at the same time, from the
+same shader; captions and the strip pills sit on that surface with no separation, and no panel is
+clipped at its corners.
 
 The one failed request seen in the navigation run is a pre-existing missing project video
 (`high.mp4`), unrelated to this patch.

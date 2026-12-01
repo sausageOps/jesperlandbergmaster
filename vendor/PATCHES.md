@@ -26,17 +26,17 @@ handling. Only the `enabled` predicate differs. The vendor carousel
 controller stays in the chunk but is no longer used on this route, and the
 mobile instance is unchanged.
 
-## Desktop/tablet flat panels (home chunk only)
-The only surface term the home gallery receives from the renderer is the
-scroll response (`u_bulgeA`, from `setScroll` -> `applyBulge`), a parabola
-across a panel's height. A flat panel takes the plane through that same
-surface at its own top and bottom edges, using the renderer's own amplitude
-and half height: the plane equals the surface at both edges, and everywhere
-between them to within the curvature of one panel height. Titles and strip
-pills are welded to their panel's plane, so nothing separates. The static
-sheet depth, bank, rear lift, door lean and hover dent are zero for home
-cards on every breakpoint or are held at zero here, so no panel bends,
-twists, dents or changes shape.
+## Desktop/tablet gallery bow (home chunk only)
+The home gallery renders the phone's own surface: the card, caption and strip-pill
+shaders displace every vertex by u_bulgeA * (1 - clamp(y / u_bulgeH, -1, 1)^2),
+with u_bulgeA = 1.3 * the renderer's bulge and u_bulgeH its bulgeH, exactly as the
+mobile branch receives them. The bow itself is still computed by the renderer from
+setScroll and still applied by the shader; the patch only bypasses the renderer's
+small-screen gate (applyBulge(uniforms, small ? 1.3 : 0)) for the materials of this
+home track, while the home component is mounted on a wide viewport. Nothing is
+reimplemented, per panel or otherwise. The sheet depth, bank, rear lift, door lean
+and hover dent stay at zero for these panels, and the meshes themselves stay flat
+and unmoved, so only the shader curves.
 
 ## Desktop/tablet mobile-reference edge
 The home patch reuses the mobile WebGL viewport veil: its alpha follows the
