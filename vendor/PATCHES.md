@@ -17,24 +17,34 @@ viewport boxes in both SSR and runtime. Width breakpoints are 480 and 768px, wit
 reads the box from the DOM and images retain their per-project cover fit. Other route
 markup retains its existing normalization.
 
-## Desktop/tablet vertical gallery (mriNB3Nt.js + home SSR)
-The home-only patch in `scripts/gallery-vertical.mjs` replaces the desktop
-carousel with a vertical controller and responsive layout at 650px and up.
-The mobile column, shared input plugin, folio and shaders remain unchanged.
-It also anchors the home floor and clears stale intro-bar clips for this mode.
+## Desktop/tablet scrolling (mriNB3Nt.js + home SSR)
+At 650px and above the home component instantiates the small-screen column
+controller itself (`b` in CSMsEA09.js, the same function the mobile branch
+calls) on the same track element, with the same velocity callback
+(`setScroll`), the same easing, wrapping, parking and pointer-delta
+handling. Only the `enabled` predicate differs. The vendor carousel
+controller stays in the chunk but is no longer used on this route, and the
+mobile instance is unchanged.
 
-## Flat desktop/tablet gallery panels (home chunk only)
-The home patch neutralizes the card ribbon, lean and hover dent uniforms at
-650px and above; title and strip-pill poses follow the flat cards. The original
-shader, geometry, mobile path, project routes and floor shader are unchanged.
+## Desktop/tablet gallery bow (home chunk only)
+The home gallery renders the phone's own surface: the card, caption and strip-pill
+shaders displace every vertex by u_bulgeA * (1 - clamp(y / u_bulgeH, -1, 1)^2),
+with u_bulgeA = 1.3 * the renderer's bulge and u_bulgeH its bulgeH, exactly as the
+mobile branch receives them. The bow itself is still computed by the renderer from
+setScroll and still applied by the shader; the patch only bypasses the renderer's
+small-screen gate (applyBulge(uniforms, small ? 1.3 : 0)) for the materials of this
+home track, while the home component is mounted on a wide viewport. Nothing is
+reimplemented, per panel or otherwise. The sheet depth, bank, rear lift, door lean
+and hover dent stay at zero for these panels, and the meshes themselves stay flat
+and unmoved, so only the shader curves.
 
-## Desktop/tablet mobile-reference edge and scroll response
-The home patch reuses the mobile WebGL viewport veil. It samples the mobile
-scroll-bulge field and its local tangent at each card centre, moving and tilting
-the flat card, title and pill together without per-vertex curvature. The desktop
-column also uses the mobile input target and parking margin. On desktop home,
-the floor grid and its reflection are disabled while its base lighting remains;
-the original grid setting is restored on mobile or when leaving home.
+## Desktop/tablet mobile-reference edge
+The home patch reuses the mobile WebGL viewport veil: its alpha follows the
+same exponential as the mobile column instead of fading out on desktop. The
+veil's shader, edge width, draw order and hideHome transition are unchanged.
+On desktop home the floor grid and its reflection are disabled while its base
+lighting remains; the original grid setting is restored on mobile or when
+leaving home.
 
 ## Rebrand + link-behaviour cleanup (all bundles)
 Every outbound destination — the previous owner's social accounts and email, the project

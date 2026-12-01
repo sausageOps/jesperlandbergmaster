@@ -189,22 +189,34 @@ for (const f of fs.readdirSync(path.join(root, 'vendor/original'))) {
     `1920px track cap; the original controller breakpoint remains 650px. The WebGL mirror\n` +
     `reads the box from the DOM and images retain their per-project cover fit. Other route\n` +
     `markup retains its existing normalization.\n\n` +
-    `## Desktop/tablet vertical gallery (mriNB3Nt.js + home SSR)\n` +
-    `The home-only patch in \`scripts/gallery-vertical.mjs\` replaces the desktop\n` +
-    `carousel with a vertical controller and responsive layout at 650px and up.\n` +
-    `The mobile column, shared input plugin, folio and shaders remain unchanged.\n` +
-    `It also anchors the home floor and clears stale intro-bar clips for this mode.\n\n` +
-    `## Flat desktop/tablet gallery panels (home chunk only)\n` +
-    `The home patch neutralizes the card ribbon, lean and hover dent uniforms at\n` +
-    `650px and above; title and strip-pill poses follow the flat cards. The original\n` +
-    `shader, geometry, mobile path, project routes and floor shader are unchanged.\n\n` +
-    `## Desktop/tablet mobile-reference edge and scroll response\n` +
-    `The home patch reuses the mobile WebGL viewport veil. It samples the mobile\n` +
-    `scroll-bulge field and its local tangent at each card centre, moving and tilting\n` +
-    `the flat card, title and pill together without per-vertex curvature. The desktop\n` +
-    `column also uses the mobile input target and parking margin. On desktop home,\n` +
-    `the floor grid and its reflection are disabled while its base lighting remains;\n` +
-    `the original grid setting is restored on mobile or when leaving home.\n\n` +
+    `## Desktop/tablet scrolling (mriNB3Nt.js + home SSR)\n` +
+    `At 650px and above the home component instantiates the small-screen column\n` +
+    `controller itself (\`b\` in CSMsEA09.js, the same function the mobile branch\n` +
+    `calls) on the same track element, with the same velocity callback\n` +
+    `(\`setScroll\`), the same easing, wrapping, parking and pointer-delta\n` +
+    `handling. Only the \`enabled\` predicate differs. The vendor carousel\n` +
+    `controller stays in the chunk but is no longer used on this route, and the\n` +
+    `mobile instance is unchanged.\n` +
+    `\n` +
+    `## Desktop/tablet gallery bow (home chunk only)\n` +
+    `The home gallery renders the phone's own surface: the card, caption and strip-pill\n` +
+    `shaders displace every vertex by u_bulgeA * (1 - clamp(y / u_bulgeH, -1, 1)^2),\n` +
+    `with u_bulgeA = 1.3 * the renderer's bulge and u_bulgeH its bulgeH, exactly as the\n` +
+    `mobile branch receives them. The bow itself is still computed by the renderer from\n` +
+    `setScroll and still applied by the shader; the patch only bypasses the renderer's\n` +
+    `small-screen gate (applyBulge(uniforms, small ? 1.3 : 0)) for the materials of this\n` +
+    `home track, while the home component is mounted on a wide viewport. Nothing is\n` +
+    `reimplemented, per panel or otherwise. The sheet depth, bank, rear lift, door lean\n` +
+    `and hover dent stay at zero for these panels, and the meshes themselves stay flat\n` +
+    `and unmoved, so only the shader curves.\n` +
+    `\n` +
+    `## Desktop/tablet mobile-reference edge\n` +
+    `The home patch reuses the mobile WebGL viewport veil: its alpha follows the\n` +
+    `same exponential as the mobile column instead of fading out on desktop. The\n` +
+    `veil's shader, edge width, draw order and hideHome transition are unchanged.\n` +
+    `On desktop home the floor grid and its reflection are disabled while its base\n` +
+    `lighting remains; the original grid setting is restored on mobile or when\n` +
+    `leaving home.\n\n` +
     `## Rebrand + link-behaviour cleanup (all bundles)\n` +
     `Every outbound destination — the previous owner's social accounts and email, the project\n` +
     `CTA destinations and the credited-studio tag destinations — is removed from both the\n` +

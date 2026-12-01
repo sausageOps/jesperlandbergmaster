@@ -22,141 +22,96 @@ function replaceOnce(text, from, to, name) {
   return text.replace(from, to);
 }
 
-// The carousel is a home-only controller enabled exclusively by !resize.small.
-// It mirrors the original wrapping/smoothing logic on Y and reports virtual
-// rects for the existing WebGL bridge, without touching the mobile column.
-const verticalController = `ie=({track:S,velocity:_,enabled:b=!0})=>{
-  const {$event:r,$resize:h}=I(),g=.1,a={t:0,a:0};
-  let w=null,v=0,p=null,i=0;
-  const m=()=>{
-    if(!c(b)||!S.value)return;
-    const f=[...S.value.children];
-    for(const n of f)n.style.transform="",n._vrect=null;
-    const u=h.wh;
-    w=f.map(n=>{const s=O(n);return{el:n,start:s.top-u,end:s.bottom,out:!0,base:{left:s.left,top:s.top,width:s.width,height:s.height}}});
-    if(!w.length)return;
-    const e=parseFloat(getComputedStyle(S.value).rowGap)||0,t=w[0];
-    v=w[w.length-1].end+e-(t.start+u);
-    p!==null&&Math.abs(u-i)>.5?j(p):C(w,v,a.a,!0);
-  };
-  const C=(f,u,e,t=!1)=>{
-    if(!f||u<=0)return;
-    // Match the mobile column's quarter-viewport parking margin.
-    const l=h.wh*.25;
-    for(const n of f){
-      const s=V.utils.wrap(-(u-n.end),n.end,e);
-      if(s>n.start-l&&s<n.end+l||t)n.out=!1,n.el._parked=!1;
-      else if(n.out){n.el._parked=!0;continue}else n.out=!0;
-      const x=n.el._vrect||(n.el._vrect={});
-      x.left=n.base.left,x.top=n.base.top-s,x.width=n.base.width,x.height=n.base.height;
-      x.right=x.left+x.width,x.bottom=x.top+x.height;
-      n.el.style.transform=\`translate3d(0px, \${-s}px, 0px)\`;
-    }
-  };
-  const j=f=>{
-    if(!c(b))return;
-    const u=w?.[f];
-    u&&(a.t=a.a=(u.start+h.wh+u.end)/2-h.wh/2,p=f,i=h.wh,C(w,v,a.a,!0));
-  };
-  const A=({deltaY:f,event:e})=>{
-    // The mobile column accepts the full input delta and suppresses scroll
-    // while navigation is active. Its inertia remains in the shared plugin.
-    if(!c(b)||e?.ctrlKey||__galleryInput.nav)return;
-    a.t+=f;
-  };
-  const E=({ratio:f})=>{
-    if(!c(b))return;
-    const u=Math.min(f,2);
-    a.a=ee(a.a,a.t,g*u),a.a=Math.round(a.a*100)/100,_?.(a.t-a.a),C(w,v,a.a);
-  };
-  return F(()=>{r.on("vs",A),r.on("tick",E),r.on("resize",m)}),
-    P(()=>{r.off("vs",A),r.off("tick",E),r.off("resize",m)}),{measure:m,center:j};
-}`;
-
-// Scoped to this home component's lifetime. The card shader already supports a
-// flat plane when its ribbon/lean widths and hover dent are zero. Keep the
-// original shader and mesh; do not change shared mobile/project rendering.
-// Titles and strip pills must receive the same flat pose as their card, while
-// the floor continues using its original perspective sheet settings.
 const flatHomeCards = `
-const originalCardPose=r.cardPose,originalSyncTitles=r.syncTitles,originalSyncPill=r.syncPill;
-const originalDesktopColumnDelta=r.desktopColumnDelta;
-const dentValues=new Map(),attachmentRotations=new Map();
-const horizontalAxis=r.core.camera.position.clone().set(1,0,0);
-let homeColumnDelta=0;
-// Mobile's quadratic Z field: use its value AND its local derivative at the
-// card centre. A rigid tangent plane matches centre depth and orientation while
-// never applying that nonlinear field to individual vertices.
-r.desktopColumnDelta=delta=>{homeColumnDelta=delta};
-const cardField=el=>{
-  if(g.small||!el?.isConnected||!g.wh)return {depth:0,angle:0,y:0};
-  const box=el._vrect||el.getBoundingClientRect(),halfHeight=r.sheet().H;
-  const y=halfHeight*(1-2*(box.top+box.height/2)/g.wh);
-  const t=Math.max(-1,Math.min(1,y/halfHeight)),v=Math.tanh(homeColumnDelta/500);
-  const amplitude=v*Math.abs(v)*.22*halfHeight*1.3;
-  const slope=Math.abs(t)<1?-2*amplitude*t/halfHeight:0;
-  return {depth:amplitude*(1-t*t),angle:Math.atan(slope),y};
-};
-// Apply the same rigid transformation about the card centre to its caption or
-// strip pill. Save their prior orientations so mobile and route changes restore
-// the original meshes, rather than inheriting desktop's temporary tilt.
-const followCard=(mesh,el)=>{
-  if(!mesh||!el)return;
-  const field=cardField(el),dy=mesh.position.y-field.y;
-  mesh.position.y=field.y+Math.cos(field.angle)*dy;
-  mesh.position.z+=field.depth+Math.sin(field.angle)*dy;
-  if(!attachmentRotations.has(mesh))attachmentRotations.set(mesh,mesh.quaternion.clone());
-  const tilt=mesh.quaternion.clone().setFromAxisAngle(horizontalAxis,field.angle);
-  mesh.quaternion.copy(attachmentRotations.get(mesh)).multiply(tilt);
-};
+// Desktop and tablet run the mobile column controller itself (see
+// patchHomeChunk), so the scroll position, easing, momentum, wrapping and
+// parking are the small-screen implementation unchanged. What is left is the
+// surface that column bends the panels with, and that is the phone's own.
+//
+// The mobile card shader displaces every vertex by
+//     w.z += u_bulgeA * (1 - clamp(w.y / u_bulgeH, -1, 1)^2)
+// with u_bulgeA = 1.3 * this.bulge and u_bulgeH = this.bulgeH, written by the
+// renderer's applyBulge. The renderer gates that call to small screens:
+// applyBulge(uniforms, small ? 1.3 : 0). The bow itself is not reimplemented
+// here - the renderer still computes bulge from setScroll, and the shader still
+// does the deformation. Only the gate is bypassed, for the materials of this
+// home track, while the home component is mounted on a wide viewport.
+const originalCardPose=r.cardPose,originalSyncTitles=r.syncTitles,originalSyncPill=r.syncPill,originalApplyBulge=r.applyBulge;
+const dentValues=new Map();
+// Uniform blocks of the home track's own meshes (panels, captions, strip pills).
+const homeSurface=new WeakSet();
 const restoreDents=()=>{for(const [uniform,value] of dentValues)uniform.value=value;dentValues.clear()};
-const restoreRotations=()=>{for(const [mesh,rotation] of attachmentRotations)mesh.quaternion.copy(rotation);attachmentRotations.clear()};
+// A panel never changes parent for the life of its element, so resolve track
+// membership once instead of walking the DOM every frame.
+const trackOf=el=>el&&(el._gvInTrack!==void 0?el._gvInTrack:(el._gvInTrack=!!el.closest(".gallery-vertical-track")));
+// The renderer's own multiplier for a card on a small screen (applyBulge).
+const BULGE_CARD=1.3;
+// applyBulge is shared by every route, so the substitution is limited to the
+// uniforms registered above and is gone with this component's lifetime. The
+// value written is the renderer's own this.bulge and this.bulgeH.
+r.applyBulge=function(uniforms,scale=1){
+  if(!g.small&&uniforms&&homeSurface.has(uniforms))scale=BULGE_CARD;
+  return originalApplyBulge.call(this,uniforms,scale);
+};
 r.cardPose=function(el){
   const pose=originalCardPose.call(r,el);
-  if(!g.small&&pose&&el?.closest(".gallery-vertical-track")){
+  const inTrack=trackOf(el);
+  if(!g.small&&pose&&inTrack){
+    // The sheet depth, bank, rear lift, door lean and hover dent belong to the
+    // project-page surfaces; they stay off and the panel keeps the rect the
+    // column measured. The bow is the shader's, applied after this pose.
     pose.sheet=null;
-    const field=cardField(el),card=r.reg.get(el.dataset.id);
-    pose.pos.z+=field.depth;
-    if(card?.mesh)pose.quat=card.mesh.quaternion.clone().setFromAxisAngle(horizontalAxis,field.angle);
-    const dent=card?.mesh?.material?.uniforms?.u_dent;
-    if(dent){if(!dentValues.has(dent))dentValues.set(dent,dent.value);dent.value=0}
+    const u=r.reg.get(el.dataset.id)?.mesh?.material?.uniforms;
+    if(u){homeSurface.add(u);const dent=u.u_dent;if(dent){if(!dentValues.has(dent))dentValues.set(dent,dent.value);dent.value=0}}
   }
   return pose;
 };
 r.syncTitles=function(sheet,dt){
-  if(g.small){restoreDents();restoreRotations();return originalSyncTitles.call(r,sheet,dt)}
+  if(g.small){restoreDents();return originalSyncTitles.call(r,sheet,dt)}
+  // Captions are separate meshes over the same surface: register them first so
+  // the renderer's own applyBulge gives them the panels' amplitude, then run the
+  // shared method with the sheet terms zeroed (no depth, bank, lean or twist).
+  for(const title of r.texts){
+    const u=title.material?.uniforms;
+    if(u&&trackOf(title.card))homeSurface.add(u);
+  }
   // The shared method fades the veil out on desktop. Start from its previous
   // alpha and apply the exact mobile exponential instead, retaining its shader,
   // edge width, draw order and existing hideHome transition.
   const veil=r.veil,previous=veil?.material.uniforms.u_alpha.value;
-  const result=originalSyncTitles.call(r,{...sheet,W:0,D:0,A:0,V:0},dt);
+  const result=originalSyncTitles.call(r,{A:0,W:0,D:0,V:0,T:sheet.T,C:sheet.C},dt);
   if(veil&&!r.veilOut){const alpha=veil.material.uniforms.u_alpha;alpha.value=previous+((r.texts.length?1:0)-previous)*(1-Math.exp(-8*dt))}
-  for(const title of r.texts)if(title.card?.isConnected&&!title.card._parked&&title.card.closest(".gallery-vertical-track"))followCard(title.mesh,title.card);
   return result;
 };
 r.syncPill=function(pill,...args){
   const result=originalSyncPill.call(r,pill,...args);
-  if(!g.small&&pill.strip&&pill.el?.closest(".gallery-vertical-track")){
+  if(!g.small&&pill.strip&&pill.el&&trackOf(pill.el)&&pill.mesh){
     const u=pill.mesh.material.uniforms;
+    homeSurface.add(u);
     u.u_sheetW.value=0;u.u_sheetD.value=0;u.u_sheetV.value=0;u.u_leanA.value=0;u.u_leanW.value=0;
-    followCard(pill.mesh,pill.el.closest('[data-gl="card"]'));
+    u.u_bulgeA.value=(r.bulge||0)*BULGE_CARD;u.u_bulgeH.value=r.bulgeH||0;
   }
   return result;
 };
-P(()=>{restoreDents();restoreRotations();r.cardPose=originalCardPose;r.syncTitles=originalSyncTitles;r.syncPill=originalSyncPill;if(originalDesktopColumnDelta===undefined)delete r.desktopColumnDelta;else r.desktopColumnDelta=originalDesktopColumnDelta});
+P(()=>{restoreDents();r.cardPose=originalCardPose;r.syncTitles=originalSyncTitles;r.syncPill=originalSyncPill;r.applyBulge=originalApplyBulge});
 `;
 
 export function patchHomeChunk(input) {
   let out = replaceOnce(input, trackClass, markedTrackClass, 'home track class');
   // Do not carry the former Casa aspect into the home component on hydration.
   out = replaceOnce(out, 'style:X({aspectRatio:`2048 / 1204`}),"data-id":s.slug,"data-gl":"card"', 'style:X({aspectRatio:"auto"}),"data-id":s.slug,"data-gl":"card"', 'home card aspect');
-  const start = out.indexOf('ie=({track:S,velocity:_');
-  const end = out.indexOf(',ue=["href"]', start);
-  if (start < 0 || end < 0 || out.indexOf('ie=({track:S,velocity:_', start + 1) !== -1) throw new Error('home carousel boundary changed');
-  out = out.slice(0, start) + verticalController + out.slice(end);
-  out = replaceOnce(out, 'c as ne}from"./CSMsEA09.js"', 'c as ne,e as __galleryInput}from"./CSMsEA09.js"', 'home navigation input guard');
+  // Desktop and tablet run the mobile column controller itself, on the same
+  // track element and through the same velocity callback (setScroll), so the
+  // scroll position, easing, momentum, wrapping, parking and the surface the
+  // renderer bends the panels with are the small-screen implementation
+  // unchanged. Only the enabled predicate differs between the two instances.
+  out = replaceOnce(out,
+    'const{measure:C,center:j}=ie({track:p,velocity:e=>r.setVelocity(e),enabled:z(()=>!g.small)}),{measure:A,center:E}=se({inner:p,outer:v,velocity:e=>r.setScroll(e),enabled:z(()=>g.small)});',
+    'const{measure:C,center:j}=se({inner:p,outer:v,velocity:e=>r.setScroll(e),enabled:z(()=>!g.small)}),{measure:A,center:E}=se({inner:p,outer:v,velocity:e=>r.setScroll(e),enabled:z(()=>g.small)});',
+    'home column controller');
+  // The column owns the pointer delta on its own axis; on this route the
+  // sequence is vertical on every viewport.
   out = replaceOnce(out, 'ne({axis:z(()=>g.small?"y":"x")})', 'ne({axis:z(()=>"y")})', 'home mouse drag axis');
-  out = replaceOnce(out, 'ie({track:p,velocity:e=>r.setVelocity(e),enabled:z(()=>!g.small)})', 'ie({track:p,velocity:e=>{r.setVelocity(e);r.desktopColumnDelta?.(e)},enabled:z(()=>!g.small)})', 'desktop column residual');
   // Intro bars can be reattached to offscreen cards before their bar clip is
   // cleared. Clear that stale intro clip once the desktop home cards register.
   out = replaceOnce(out, 'r.showHome(v.value,i.value),r.preloadAll(i.value)', 'r.showHome(v.value,i.value).then(()=>{if(!g.small)for(const card of r.cards){const clip=card.mesh.material.uniforms.u_clipOn;if(clip)clip.value=0}}),r.preloadAll(i.value)', 'home intro clip cleanup');
@@ -169,7 +124,7 @@ export function patchHomeChunk(input) {
   // reflections only within those lines. Preserve its underlying lighting but
   // suppress both contributions and the reflection pass on desktop home only.
   // Restore the original grid setting when returning to mobile or leaving home.
-  out = replaceOnce(out, 'let u=!0;return P(()=>u=!1),F(async()=>{', 'let u=!0;const originalSyncEnv=r.syncEnv;let savedHomeGrid=null;const restoreHomeGrid=()=>{if(savedHomeGrid!==null&&r.ground){r.ground.material.uniforms.u_grid.value=savedHomeGrid;savedHomeGrid=null}};r.syncEnv=function(){if(g.small){restoreHomeGrid();return originalSyncEnv.call(r)}let result;if(!r.cards.length||!r.cards[0]?.el?.isConnected)result=originalSyncEnv.call(r);else{const first=r.cards[0],box=first.el.getBoundingClientRect(),top=(g.wh-box.height)/2,anchor={isConnected:!0,getBoundingClientRect:()=>({left:box.left,top,width:box.width,height:box.height,right:box.right,bottom:top+box.height})};r.cards[0]={el:anchor};try{result=originalSyncEnv.call(r)}finally{r.cards[0]=first}}if(r.ground){const uniforms=r.ground.material.uniforms;if(savedHomeGrid===null)savedHomeGrid=uniforms.u_grid.value;uniforms.u_grid.value=0;uniforms.u_reflA.value=0;r.core.reflectOn=!1}return result};return P(()=>{u=!1,restoreHomeGrid(),r.syncEnv=originalSyncEnv}),F(async()=>{', 'home floor anchor');
+  out = replaceOnce(out, 'let u=!0;return P(()=>u=!1),F(async()=>{', 'let u=!0;const originalSyncEnv=r.syncEnv;let savedHomeGrid=null;const restoreHomeGrid=()=>{if(savedHomeGrid!==null&&r.ground){r.ground.material.uniforms.u_grid.value=savedHomeGrid;savedHomeGrid=null}};r.syncEnv=function(){if(g.small){restoreHomeGrid();return originalSyncEnv.call(r)}let result;if(!r.cards.length||!r.cards[0]?.el?.isConnected)result=originalSyncEnv.call(r);else{const first=r.cards[0],box=first.el._vrect||first.el.getBoundingClientRect(),top=(g.wh-box.height)/2,anchor={isConnected:!0,getBoundingClientRect:()=>({left:box.left,top,width:box.width,height:box.height,right:box.right,bottom:top+box.height})};r.cards[0]={el:anchor};try{result=originalSyncEnv.call(r)}finally{r.cards[0]=first}}if(r.ground){const uniforms=r.ground.material.uniforms;if(savedHomeGrid===null)savedHomeGrid=uniforms.u_grid.value;uniforms.u_grid.value=0;uniforms.u_reflA.value=0;r.core.reflectOn=!1}return result};return P(()=>{u=!1,restoreHomeGrid(),r.syncEnv=originalSyncEnv}),F(async()=>{', 'home floor anchor');
   out = replaceOnce(out, 'return P(()=>{u=!1,restoreHomeGrid(),r.syncEnv=originalSyncEnv}),F(async()=>{', flatHomeCards + 'return P(()=>{u=!1,restoreHomeGrid(),r.syncEnv=originalSyncEnv}),F(async()=>{', 'flat home card lifecycle');
   // Injected once by the home route module for client-side navigation; the same
   // stylesheet is already in the home SSR head before the first paint.
